@@ -1,0 +1,80 @@
+/* ===== canon 收口：在 explorer.css 之上覆写为「干净文件管理器」 ===== */
+
+.ms-sidebar { background: var(--ms-panel); }
+.ms-filters { height: 40px; background: var(--ms-panel); }
+.ms-main { border-radius: 10px; box-shadow: var(--ms-shadow-1); }
+
+/* 类型图标：中性底片 + 类型色字形，而非彩色渐变块 */
+.ms-root .ms-icon-chip,
+.ms-root .ms-icon-chip[data-kind="dir"],
+.ms-root .ms-icon-chip[data-kind="image"],
+.ms-root .ms-icon-chip[data-kind="video"],
+.ms-root .ms-icon-chip[data-kind="doc"],
+.ms-root .ms-icon-chip[data-kind="archive"] {
+  background: var(--ms-panel-3);
+  box-shadow: inset 0 0 0 1px var(--ms-line);
+  color: var(--ms-ink-2);
+}
+.ms-root .ms-icon-chip[data-kind="dir"] { color: #b45309; }
+.ms-root .ms-icon-chip[data-kind="image"] { color: #0f766e; }
+.ms-root .ms-icon-chip[data-kind="video"] { color: #6d28d9; }
+.ms-root .ms-icon-chip[data-kind="doc"] { color: var(--ms-accent); }
+.ms-root .ms-icon-chip[data-kind="archive"] { color: #7c3aed; }
+@media (prefers-color-scheme: dark) {
+  .ms-root .ms-icon-chip[data-kind="dir"] { color: #e8c373; }
+  .ms-root .ms-icon-chip[data-kind="image"] { color: #74d3aa; }
+  .ms-root .ms-icon-chip[data-kind="video"] { color: #b4a1f2; }
+  .ms-root .ms-icon-chip[data-kind="doc"] { color: var(--ms-accent); }
+  .ms-root .ms-icon-chip[data-kind="archive"] { color: #c3a3f0; }
+}
+
+/* 控件：标准尺寸与平面底 */
+.ms-root .ms-btn {
+  height: 30px;
+  border-radius: 6px;
+  background: var(--ms-panel);
+  box-shadow: var(--ms-shadow-1);
+  font-weight: 500;
+}
+.ms-root .ms-btn[data-variant="primary"] {
+  background: var(--ms-accent);
+  border-color: var(--ms-accent);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.16);
+}
+.ms-root .ms-btn[data-variant="primary"]:hover { background: var(--ms-accent-2); filter: none; }
+.ms-root .ms-icon-btn { width: 30px; height: 30px; }
+
+/* 选中与焦点：整行浅蓝 + 左侧强调条 */
+.ms-table tbody tr[data-selected="true"] td { background: var(--ms-select); }
+.ms-table tbody tr[data-focus="true"]:not([data-selected="true"]) td { background: var(--ms-accent-softer); }
+.ms-table tbody tr[data-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--ms-accent); }
+.ms-tree-row[aria-current="true"] { background: var(--ms-accent-soft); box-shadow: inset 3px 0 0 var(--ms-accent); }
+
+/* 预览：跟随 canon 的浅色浮层，不做影院黑 */
+.ms-preview { background: var(--ms-panel); border-color: var(--ms-line); }
+.ms-preview-head { background: var(--ms-panel-2); border-bottom: 1px solid var(--ms-line); color: var(--ms-ink); }
+.ms-preview-name { color: var(--ms-ink); }
+.ms-preview-meta { color: var(--ms-ink-3); }
+.ms-preview-count { color: var(--ms-ink-2); background: var(--ms-panel); border-color: var(--ms-line); }
+.ms-preview-head .ms-btn[data-variant="ghost"] { color: var(--ms-ink-2); background: var(--ms-panel); border-color: var(--ms-line); box-shadow: none; }
+.ms-preview-head .ms-btn[data-variant="ghost"]:hover { background: var(--ms-panel-3); color: var(--ms-ink); }
+.ms-preview-head .ms-icon-btn { color: var(--ms-ink-2); }
+.ms-preview-head .ms-icon-btn:hover { background: var(--ms-panel-3); color: var(--ms-ink); border-color: var(--ms-line); }
+.ms-preview-body { background: var(--ms-panel-2); }
+.ms-preview-nav {
+  background: color-mix(in srgb, var(--ms-panel) 92%, transparent);
+  border-color: var(--ms-line);
+  color: var(--ms-ink);
+}
+.ms-preview-nav:hover { background: var(--ms-panel); }
+.ms-preview-foot { background: var(--ms-panel-2); border-top-color: var(--ms-line); color: var(--ms-ink-3); }
+.ms-preview-foot .ms-kbd { color: var(--ms-ink-2); border-color: var(--ms-line); background: var(--ms-panel); }
+
+/* 浏览器原生表面也归这套系统 */
+.ms-root ::selection { background: var(--ms-select); }
+.ms-root :focus-visible { outline: 2px solid var(--ms-accent); outline-offset: 1px; }
+.ms-root input[type="checkbox"]:checked,
+.ms-root input[type="checkbox"]:indeterminate { background: var(--ms-accent); border-color: var(--ms-accent-2); }
+
+.ms-only-mobile { display: none; }
+@media (max-width: 860px) { .ms-only-mobile { display: inline-flex !important; } }

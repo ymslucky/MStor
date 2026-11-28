@@ -9,3 +9,6 @@ client/dist/
 .tmp-preview/
 /.idea/*
 .tmp-*
+
+# Impeccable 设计过程产物（本地合同/草图，不进仓库）
+.impeccable/

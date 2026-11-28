@@ -165,7 +165,7 @@ test("键盘 F2 重命名选中行，回车提交", async () => {
 test("新建文件夹提交到当前目录", async () => {  vi.mocked(createDir).mockResolvedValue(node({ id: "n1", name: "新目录", is_dir: 1 }));
   const { user } = renderExplorer();
   await screen.findByText("a.txt");
-  await user.click(screen.getByRole("button", { name: "新建文件夹" }));
+  await user.click(screen.getAllByRole("button", { name: "新建文件夹" })[0]!);
   await user.type(getDialog().getByRole("textbox"), "新目录{Enter}");
   await waitFor(() => expect(createDir).toHaveBeenCalledWith({ parentId: "", name: "新目录" }));
 });

@@ -16,6 +16,7 @@ import { useUploadQueueActions, useUploadQueueState } from "../hooks/UploadQueue
 import { applyView, buildTree, kindOf, pathTo, visibleTreeRows, type TreeNode } from "./model";
 import { useDirHistory, useDirParam, useDirTree, useListing, useSelection, useViewPrefs } from "./useExplorer";
 import "./explorer.css";
+import "./canon.css";
 
 /** 新文件浏览器：目录树 + 表格/网格 + 排序筛选 + 键盘/多选 + 详情栏 + 搜索面板 + 上传托盘。 */
 
@@ -336,8 +337,8 @@ export default function Explorer({ me }: { me: Me }) {
 
   const activeUploads = uploadState.items.filter((i) => i.status === "pending" || i.status === "uploading" || i.status === "error");
   const failedCount = activeUploads.filter((i) => i.status === "error").length;
-  const displayNodes = visible.length > 400 ? visible.slice(Math.max(0, Math.floor(scrollTop / 28) - 10), Math.floor(scrollTop / 28) + 40) : visible;
-  const offset = displayNodes.length === visible.length ? 0 : Math.max(0, Math.floor(scrollTop / 28) - 10);
+  const displayNodes = visible.length > 400 ? visible.slice(Math.max(0, Math.floor(scrollTop / 32) - 10), Math.floor(scrollTop / 32) + 40) : visible;
+  const offset = displayNodes.length === visible.length ? 0 : Math.max(0, Math.floor(scrollTop / 32) - 10);
   const quotaPct = me.quotaBytes > 0 ? Math.min(100, (me.usedBytes / me.quotaBytes) * 100) : 0;
 
   return (
@@ -386,6 +387,8 @@ export default function Explorer({ me }: { me: Me }) {
           <button className="ms-icon-btn" aria-label="目录树" aria-pressed={treeOpen} title="目录树" onClick={() => setTreeOpen((v) => !v)}><MenuIcon size={15} aria-hidden /></button>
           <button className="ms-icon-btn ms-hide-mobile" aria-label="详情栏" aria-pressed={inspectorOpen} title="详情栏" onClick={() => setInspectorOpen((v) => !v)}><PanelRight size={15} aria-hidden /></button>
           <button className="ms-icon-btn" aria-label="刷新" title="刷新" onClick={refresh}><RefreshCw size={14} aria-hidden /></button>
+          <button className="ms-btn ms-hide-mobile" onClick={() => fileInput.current?.click()}>上传</button>
+          <button className="ms-btn ms-hide-mobile" data-variant="primary" onClick={() => setDialog({ kind: "new" })}>新建文件夹</button>
         </div>
       </div>
 
@@ -438,10 +441,10 @@ export default function Explorer({ me }: { me: Me }) {
           onClick={() => setMenu(null)}
         >
           <div className="ms-filters">
-            <button className="ms-icon-btn" aria-label="新建文件夹" title="新建文件夹" onClick={() => setDialog({ kind: "new" })}><FolderPlus size={15} aria-hidden /></button>
-            <button className="ms-icon-btn" aria-label="上传文件" title="上传文件" onClick={() => fileInput.current?.click()}><Upload size={15} aria-hidden /></button>
-            <button className="ms-icon-btn" aria-label="上传文件夹" title="上传文件夹" onClick={() => folderInput.current?.click()}><FolderOpen size={15} aria-hidden /></button>
-            <span className="ms-sep" aria-hidden />
+            <button className="ms-icon-btn ms-only-mobile" aria-label="新建文件夹" title="新建文件夹" onClick={() => setDialog({ kind: "new" })}><FolderPlus size={15} aria-hidden /></button>
+            <button className="ms-icon-btn ms-only-mobile" aria-label="上传文件" title="上传文件" onClick={() => fileInput.current?.click()}><Upload size={15} aria-hidden /></button>
+            <button className="ms-icon-btn ms-only-mobile" aria-label="上传文件夹" title="上传文件夹" onClick={() => folderInput.current?.click()}><FolderOpen size={15} aria-hidden /></button>
+            <span className="ms-sep ms-only-mobile" aria-hidden />
             <select className="ms-select" aria-label="类型" title="按类型筛选" value={prefs.type} onChange={(e) => prefs.setType(e.target.value as typeof prefs.type)}>
               <option value="all">全部类型</option>
               <option value="dir">文件夹</option>
@@ -522,7 +525,7 @@ export default function Explorer({ me }: { me: Me }) {
                         onChange={() => (allChecked ? selection.clear() : selection.selectAll())}
                       />
                     </th>
-                    <th aria-label="图标" />
+                    <th className="ms-cell-icon" aria-label="图标" />
                     <th aria-sort={ariaSort("name")}>
                       <button className="ms-th-sort" data-active={prefs.sort.key === "name"} onClick={() => sortBy("name")}>
                         名称<span aria-hidden style={{ fontSize: 10 }}>{sortMark("name")}</span>
@@ -542,7 +545,7 @@ export default function Explorer({ me }: { me: Me }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {offset > 0 && <tr aria-hidden style={{ height: offset * 28 }}><td colSpan={6} /></tr>}
+                  {offset > 0 && <tr aria-hidden style={{ height: offset * 32 }}><td colSpan={6} /></tr>}
                   {displayNodes.map((node, i) => {
                     const index = offset + i;
                     const selected = selection.selected.has(node.id);
