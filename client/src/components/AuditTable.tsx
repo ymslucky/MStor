@@ -15,7 +15,12 @@ const ACTION_LABEL: Record<string, string> = {
   "node.upload": "上传文件",
   "node.rename": "重命名",
   "node.move": "移动文件",
-  "share.create": "创建分享",
+  "transfer.create": "创建转存链接",
+  "transfer.revoke": "撤销转存链接",
+  "transfer.import": "同实例转存",
+  "transfer.import_remote": "跨实例转存",
+  "transfer.import_cancel": "取消转存作业",
+  "share.create": "创建转存链接（历史）",
   "auth.login": "登录",
   "admin.act_as": "以管理员身份进入空间",
   "invitation.create": "创建邀请",
@@ -26,7 +31,7 @@ const ACTION_LABEL: Record<string, string> = {
   "member.invite": "邀请成员",
   "member.remove": "移除成员",
   "member.role": "修改成员角色",
-  "share.revoke": "撤销分享",
+  "share.revoke": "撤销转存链接（历史）",
   "node.purge": "彻底删除",
   "node.delete": "删除文件",
   "node.batch_delete": "批量删除",
@@ -34,7 +39,7 @@ const ACTION_LABEL: Record<string, string> = {
   "node.restore": "还原文件",
   "node.batch_restore": "批量还原",
   "node.copy": "复制",
-  "share.batch_revoke": "批量撤销分享",
+  "share.batch_revoke": "批量撤销转存链接（历史）",
 };
 
 /** 动作 → 语义色：读取/查看 = 中性，写入 = 强调，删除/撤销 = 危险 */

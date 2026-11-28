@@ -36,8 +36,8 @@ db.exec("PRAGMA foreign_keys = ON");
 db.exec(sql);
 const now = Date.now();
 
-const EXPECTED_TABLES = ["users","workspaces","memberships","nodes","shares","share_downloads","share_auth_attempts","share_sessions","uploads","file_versions","audit_events","storage_stats","settings","orphan_objects","operations","favorites","node_views","tags","node_tags","notifications","nodes_fts"];
-const EXPECTED_INDEXES = ["idx_users_email","idx_users_pending","idx_memberships_user","idx_nodes_root","idx_nodes_name_active","idx_nodes_listing","idx_nodes_name","idx_nodes_path","idx_nodes_sha","idx_nodes_r2key","idx_nodes_trash","idx_nodes_thumb","idx_shares_node","idx_shares_active","idx_share_downloads","idx_share_downloads_dedupe","idx_share_auth_window","idx_share_sessions_expires","idx_uploads_idem","idx_uploads_open","idx_versions_no","idx_versions_node","idx_versions_key","idx_versions_expire","idx_audit_ws_time","idx_audit_actor_time","idx_audit_category_time","idx_orphan_queued"];
+const EXPECTED_TABLES = ["users","workspaces","memberships","nodes","transfer_links","import_jobs","uploads","file_versions","audit_events","storage_stats","settings","orphan_objects","operations","favorites","node_views","tags","node_tags","notifications","nodes_fts","storage_backends","storage_jobs","storage_job_failures"];
+const EXPECTED_INDEXES = ["idx_users_email","idx_users_pending","idx_memberships_user","idx_nodes_root","idx_nodes_name_active","idx_nodes_listing","idx_nodes_name","idx_nodes_path","idx_nodes_sha","idx_nodes_r2key","idx_nodes_backend","idx_nodes_trash","idx_nodes_thumb","idx_transfer_links_node","idx_transfer_links_active","idx_import_jobs_status","idx_import_jobs_workspace","idx_uploads_idem","idx_uploads_open","idx_versions_no","idx_versions_node","idx_versions_key","idx_versions_expire","idx_audit_ws_time","idx_audit_actor_time","idx_audit_category_time","idx_orphan_queued","idx_orphan_backend","idx_storage_backends_active","idx_storage_jobs_status"];
 
 check("全量 DDL 可执行且表齐全", () => {
   const names = db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name);
@@ -85,11 +85,15 @@ check("配额原子更新：超限时不写入", () => {
   assertEqual(inc(), 0, "超过 quota 必须失败");
   assertEqual(db.prepare("SELECT used_bytes FROM workspaces WHERE id='w1'").get().used_bytes, 1000, "used_bytes 应停在 quota");
 });
-check("分享下载上限原子扣减 + 撤销", () => {
-  db.prepare("INSERT INTO shares (id, workspace_id, node_id, token, max_downloads, created_at) VALUES ('s1','w1','n2','tok',1,?)").run(now);
-  const take = () => db.prepare("UPDATE shares SET downloads = downloads + 1 WHERE id='s1' AND revoked_at IS NULL AND (max_downloads IS NULL OR downloads < max_downloads)").run().changes;
-  assertEqual(take(), 1, "第一次下载应成功");
-  assertEqual(take(), 0, "第二次应被 max_downloads 拒绝");
+check("转存链接 token 唯一，撤销后按活跃视图不可见", () => {
+  db.prepare("INSERT INTO transfer_links (id, workspace_id, node_id, token, created_by, created_at) VALUES ('tl1','w1','n2','tok-1','u1',?)").run(now);
+  assertThrows(
+    () => db.prepare("INSERT INTO transfer_links (id, workspace_id, node_id, token, created_by, created_at) VALUES ('tl2','w1','n2','tok-1','u1',?)").run(now),
+    "重复 token 应被唯一索引拒绝",
+  );
+  db.prepare("UPDATE transfer_links SET revoked_at = ? WHERE id = 'tl1'").run(now);
+  const active = db.prepare("SELECT COUNT(*) AS c FROM transfer_links WHERE workspace_id='w1' AND revoked_at IS NULL").get().c;
+  assertEqual(active, 0, "撤销后活跃链接应为 0");
 });
 check("删除 workspace：nodes 不级联（防止 R2 孤儿），成员与统计级联", () => {
   db.prepare("INSERT INTO storage_stats (workspace_id) VALUES ('w2')").run();
@@ -175,12 +179,11 @@ check("彻底删除 500 项：1 次闭包查询 + 1 个 batch（3 条语句）",
   assertEqual(closure.length, BULK, "闭包应命中 500 行");
   const keys = JSON.stringify(closure.map((r) => r.r2_key));
   counted.exec("BEGIN");
-  counted.prepare("DELETE FROM shares WHERE workspace_id='w1' AND node_id IN (SELECT value FROM json_each(?1))").run(idsJson);
   counted.prepare("DELETE FROM nodes WHERE workspace_id='w1' AND id IN (SELECT value FROM json_each(?1))").run(idsJson);
   counted.prepare("INSERT OR REPLACE INTO orphan_objects (r2_key, workspace_id, queued_at) SELECT value, 'w1', ?2 FROM json_each(?1)").run(keys, now);
   counted.exec("COMMIT");
-  // BEGIN/COMMIT 不是 prepare 出来的语句，不计数；净语句数 = 1 查询 + 3 batch 语句
-  assertEqual(stmtCount, 4, "应为 4 条语句（1 查询 + 3 批次语句）");
+  // BEGIN/COMMIT 不是 prepare 出来的语句，不计数；净语句数 = 1 查询 + 2 批次语句（转存链接随节点级联删除）
+  assertEqual(stmtCount, 3, "应为 3 条语句（1 查询 + 2 批次语句）");
   assertEqual(db.prepare("SELECT COUNT(*) AS c FROM nodes WHERE id LIKE 'bulk-%'").get().c, 0, "行应已删除");
   assertEqual(db.prepare("SELECT COUNT(*) AS c FROM orphan_objects WHERE workspace_id='w1'").get().c, BULK, "R2 key 应全部登记待清扫");
 });

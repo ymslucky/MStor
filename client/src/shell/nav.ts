@@ -1,4 +1,4 @@
-import { Clock, FolderOpen, ShieldCheck, Share2, Star, Tag, Trash2, Users } from "lucide-react";
+import { ArrowRightLeft, Clock, FolderOpen, ShieldCheck, Star, Tag, Trash2, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export interface NavItem {
@@ -28,7 +28,7 @@ export const SECTIONS: NavSection[] = [
   {
     title: "管理",
     items: [
-      { to: "/shares", label: "分享", Icon: Share2 },
+      { to: "/transfers", label: "转存", Icon: ArrowRightLeft },
       { to: "/trash", label: "回收站", Icon: Trash2 },
     ],
   },
@@ -56,7 +56,7 @@ export const PAGE_TITLES: Record<string, string> = {
   "/recent": "最近",
   "/tags": "标签",
   "/trash": "回收站",
-  "/shares": "分享",
+  "/transfers": "转存",
   "/settings": "设置",
   "/platform/users": "用户管理",
   "/platform/audit": "日志审计",

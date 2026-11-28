@@ -93,10 +93,8 @@ export async function permanentDeleteMany(env: Env, workspaceId: string, ids: st
   const writes: D1PreparedStatement[] = [];
   for (const part of chunk([...new Set(all)], 5000)) {
     const partJson = jsonList(part);
-    writes.push(
-      env.DB.prepare(`DELETE FROM shares WHERE node_id IN ${jsonSet()}`).bind(partJson),
-      env.DB.prepare(`DELETE FROM nodes WHERE id IN ${jsonSet()}`).bind(partJson),
-    );
+    // 转存链接随节点级联删除（transfer_links.node_id ON DELETE CASCADE），无需显式清理
+    writes.push(env.DB.prepare(`DELETE FROM nodes WHERE id IN ${jsonSet()}`).bind(partJson));
   }
   for (const [backendId, keys] of byBackend) {
     for (const part of chunk([...keys], 5000)) {

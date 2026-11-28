@@ -27,10 +27,6 @@ vi.mock("../hooks/useUploadQueue", () => ({
   useUploadQueue: () => ({ items: [], add: queueAdd, retry: vi.fn(), cancel: vi.fn(), purge: vi.fn() }),
 }));
 
-vi.mock("../api/shares", () => ({
-  listShares: vi.fn().mockResolvedValue({ shares: [] }),
-}));
-
 vi.mock("../api/library", () => ({
   listFavorites: vi.fn(async () => ({ nodes: [] })),
   addFavorite: vi.fn(),
@@ -44,7 +40,6 @@ vi.mock("../api/library", () => ({
 }));
 
 import { createDir, batchDeleteNodes, deleteNode, listFiles, moveNode, renameNode } from "../api/nodes";
-import { listShares } from "../api/shares";
 import { recordView } from "../api/library";
 
 function fileNode(over: Partial<Node> = {}): Node {
@@ -569,18 +564,6 @@ test("filter chips narrow the current list purely client-side and restore on cle
   expect(screen.getByText("clip.mp4")).toBeInTheDocument();
   expect(screen.getByText("readme.md")).toBeInTheDocument();
   expect(screen.getByText("相册")).toBeInTheDocument();
-});
-
-test("shared nodes show a shared badge", async () => {
-  vi.mocked(listShares).mockResolvedValue({
-    shares: [
-      { id: "s1", node_id: "f1", token: "t", expires_at: null, downloads: 0, created_at: 1, node_name: "hello.txt", node_is_dir: 0, node_size: 12 },
-    ],
-  });
-  vi.mocked(listFiles).mockResolvedValue(ROOT_LIST);
-  renderWithProviders(<UploadQueueProvider><Browser /></UploadQueueProvider>);
-  await screen.findByText("hello.txt");
-  expect(screen.getByText("已分享")).toBeInTheDocument();
 });
 
 test("context menu: opens at pointer on row, dispatches rename action", async () => {

@@ -14,7 +14,7 @@ export function useBrowserDialogs() {
   const [renaming, setRenaming] = useState<Node | null>(null);
   const [moving, setMoving] = useState<Node | null>(null);
   const [preview, setPreview] = useState<Node | null>(null);
-  const [sharing, setSharing] = useState<Node | null>(null);
+  const [transferNode, setTransferNode] = useState<Node | null>(null);
   const [deleting, setDeleting] = useState<Node | null>(null);
   const [detail, setDetail] = useState<Node | null>(null);
   const [copying, setCopying] = useState<Node | null>(null);
@@ -29,8 +29,8 @@ export function useBrowserDialogs() {
     setMoving,
     preview,
     setPreview,
-    sharing,
-    setSharing,
+    transferNode,
+    setTransferNode,
     deleting,
     setDeleting,
     detail,

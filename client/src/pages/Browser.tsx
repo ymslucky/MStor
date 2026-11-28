@@ -51,7 +51,7 @@ export default function Browser() {
   // 只订阅稳定的 actions：上传进度不再触发 Browser 整页重渲染
   const { add } = useUploadQueueActions();
   const dialogs = useBrowserDialogs();
-  const { preview, setPreview, detail, setDetail, setCreating, setRenaming, setMoving, setCopying, setSharing, setDeleting, setTagging } = dialogs;
+  const { preview, setPreview, detail, setDetail, setCreating, setRenaming, setMoving, setCopying, setTransferNode, setDeleting, setTagging } = dialogs;
   // 视图偏好持久化，缺省 list
   const [view, setView] = useState<"list" | "grid">(() => (getString(STORAGE_KEYS.view) === "grid" ? "grid" : "list"));
   // 右键菜单：当前节点 + 指针位置
@@ -77,7 +77,7 @@ export default function Browser() {
   };
 
   // 过滤后的当前目录列表（键盘导航/选择/渲染都以可见列表为准）
-  const { allNodes, favIds, pull, sharedIds, toggleFavorite } = useBrowserQuery(query);
+  const { allNodes, favIds, pull, toggleFavorite } = useBrowserQuery(query);
   const filtered = typeFilter !== "all" || timeFilter !== "all";
   const nodes = useMemo(() => filterNodes(allNodes, typeFilter, timeFilter), [allNodes, typeFilter, timeFilter]);
 
@@ -194,7 +194,7 @@ export default function Browser() {
     onOpenDir: openDir,
     onPreview: setPreview,
     onDownload: downloadNode,
-    onShare: setSharing,
+    onShare: setTransferNode,
     onRename: setRenaming,
     onMove: setMoving,
     onCopy: setCopying,
@@ -242,11 +242,11 @@ export default function Browser() {
         </a>
       )}
       <RowAction
-        label={`分享 ${n.name}`}
+        label={`转存 ${n.name}`}
         tone="violet"
         onClick={(e) => {
           e.stopPropagation();
-          setSharing(n);
+          setTransferNode(n);
         }}
       >
         <Link2 size={14} aria-hidden />
@@ -377,7 +377,6 @@ export default function Browser() {
             onToggle={selection.toggle}
             onSelectRange={selection.selectRange}
             onRowFocus={keyboard.focusRow}
-            sharedIds={sharedIds}
             focusIndex={keyboard.focusIndex}
             containerRef={listRef}
             onContainerKeyDown={keyboard.onKeyDown}
@@ -389,14 +388,14 @@ export default function Browser() {
             emptyActions={filtered ? undefined : emptyDirActions}
             gridActions={gridActionsFor}
             onMoreMenu={(node, rect) => setMenu({ node, x: rect.right, y: rect.bottom })}
-            onShare={setSharing}
+            onShare={setTransferNode}
             onSetSelection={selection.setSelection}
             actions={(n) => (
               <NodeRowActions
                 node={n}
                 favorited={favIds.has(n.id)}
                 onToggleFavorite={toggleFavorite}
-                onShare={setSharing}
+                onShare={setTransferNode}
                 onRename={setRenaming}
                 onMove={setMoving}
                 onDelete={setDeleting}
@@ -409,7 +408,7 @@ export default function Browser() {
                 node={detail}
                 onClose={() => setDetail(null)}
                 onDownload={downloadNode}
-                onShare={setSharing}
+                onShare={setTransferNode}
                 onRename={setRenaming}
                 onMove={setMoving}
                 onDelete={setDeleting}

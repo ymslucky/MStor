@@ -84,6 +84,8 @@ const apiResponse = (url) => {
     };
   }
   if (p === "/api/trash") return { nodes: [] };
+  if (p === "/api/transfers") return { links: [] };
+  if (p === "/api/imports") return { jobs: [] };
   if (p === "/api/library/favorites") return { nodes: [] };
   if (p === "/api/library/recent") return { nodes: FILES.slice(2, 5) };
   if (p === "/api/library/tags") return { tags: [{ id: "t1", name: "重要", nodes: 3, color: "#be123c" }, { id: "t2", name: "家庭", nodes: 1, color: "#0f766e" }] };
@@ -326,8 +328,8 @@ const CASES = [
   },
   { name: "trash-desktop", path: "/trash", width: 1440, height: 900, marker: "回收站" },
   {
-    name: "shares-desktop", path: "/shares", width: 1440, height: 900, marker: "我的分享",
-    check: "!!document.querySelector('[aria-label=\"分享筛选\"]')",
+    name: "transfers-desktop", path: "/transfers", width: 1440, height: 900, marker: "从链接转存",
+    check: "!!document.querySelector('[aria-label=\"转存链接\"]')",
   },
   { name: "dark-desktop", path: "/", width: 1440, height: 900, marker: "全部文件", dark: true },
   {
@@ -346,9 +348,9 @@ const CASES = [
     check: "!!document.querySelector('[aria-label=\"通知列表\"]')",
   },
   {
-    name: "share-dialog", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "(async () => { document.querySelector('[aria-label^=\"更多操作 \"]')?.click(); await new Promise(r => setTimeout(r, 150)); [...document.querySelectorAll('[role=\"menuitem\"]')].find(el => el.textContent.includes('分享'))?.click(); return true; })()",
-    check: "document.body.innerText.includes('有效天数')",
+    name: "transfer-dialog", path: "/", width: 1440, height: 900, marker: "全部文件",
+    action: "(async () => { document.querySelector('[aria-label^=\"更多操作 \"]')?.click(); await new Promise(r => setTimeout(r, 150)); [...document.querySelectorAll('[role=\"menuitem\"]')].find(el => el.textContent.includes('转存'))?.click(); return true; })()",
+    check: "document.body.innerText.includes('创建链接')",
   },
   {
     name: "create-dialog", path: "/", width: 1440, height: 900, marker: "全部文件",

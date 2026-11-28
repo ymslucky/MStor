@@ -57,7 +57,7 @@ test("shows user name, quota and nav links", async () => {
   const nav = screen.getByRole("navigation", { name: "主导航" });
   expect(within(nav).getByRole("link", { name: "文件" })).toBeInTheDocument();
   expect(within(nav).getByRole("link", { name: "回收站" })).toBeInTheDocument();
-  expect(within(nav).getByRole("link", { name: "分享" })).toBeInTheDocument();
+  expect(within(nav).getByRole("link", { name: "转存" })).toBeInTheDocument();
   // 设置已从侧栏导航移到头像行（AccountMenu），仍应可通过无障碍名称定位
   expect(screen.getByRole("link", { name: "设置" })).toBeInTheDocument();
   expect(screen.getAllByText(/40 B/).length).toBeGreaterThanOrEqual(1); // usedBytes（侧栏 StorageMeter）

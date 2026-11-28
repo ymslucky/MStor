@@ -4,13 +4,13 @@
 
 ## 1. 系统身份与不可变边界
 
-MStor 是部署在 Cloudflare 上的私有家庭云盘：
+MStor 是部署在 Cloudflare 上的个人云空间：
 
 - 运行时：Cloudflare Workers + Hono；
-- 数据：D1 元数据 + R2 对象；
+- 数据：D1 元数据 + R2 对象（可挂载外部存储后端）；
 - 准入：Cloudflare Access；
 - 前端：React 19 + Vite + Tailwind 4；
-- 产品：每个 approved 用户一个私有 workspace；
+- 产品：每个 approved 用户一个私有 workspace；链接只用于转存（登录后复制），不提供匿名浏览或下载；
 - 非目标：通用 SaaS、团队共享空间、匿名上传、WebDAV / FTP / NAS 协议。
 
 任何任务开始前，先记住三条安全不变量：
@@ -52,7 +52,8 @@ git status --short --branch
 | Bug 修复 | `docs/spec/API.md`、`docs/spec/SECURITY.md` | 相关产品旅程 | 对应 `server/routes/**`、`server/data/**`、`test/**` |
 | 文件 / 目录 / 回收站 | `docs/spec/DATA.md`、`docs/spec/ARCHITECTURE.md` | `docs/spec/PRODUCT.md` | `server/lib/nodes.ts`、`server/data/trash.ts`、`test/path.test.ts`、`test/trash*.test.ts` |
 | 上传 / 下载 | `docs/spec/API.md`、`docs/spec/DATA.md` | `docs/spec/TESTING.md` | `server/routes/uploads.ts`、`server/routes/files.ts`、`client/src/api/uploads.ts`、`test/uploads.test.ts` |
-| 分享 / 匿名访问 | `docs/spec/SECURITY.md`、`docs/spec/API.md` | `docs/spec/PRODUCT.md` | `server/routes/shares.ts`、`server/data/shares.ts`、`test/shares.test.ts` |
+| 分享 / 匿名访问 | — | — | 分享已退出产品面，改为转存：见 `server/routes/transfers.ts`、`test/transfers.test.ts` |
+| 转存 / 跨实例 | `docs/spec/SECURITY.md` §4、`docs/spec/API.md` | ADR-0011/0012/0013 | `server/data/transfers.ts`、`server/data/imports.ts`、`test/transfers.test.ts` |
 | 存储 / 迁移 | `docs/spec/STORAGE.md` | `docs/decisions/DECISIONS.md`（ADR-0009/0010） | `server/storage/**`、`server/routes/storage.ts`、`test/storage.test.ts` |
 | 权限 / act-as | `docs/spec/SECURITY.md` | `docs/spec/API.md` | `server/middleware/access.ts`、`server/routes/me.ts`、`test/auth.test.ts`、`test/me.test.ts` |
 | schema / migration | `docs/spec/DATA.md` | `docs/spec/OPERATIONS.md` | `sql/schema.sql`、`migrations/**`、`scripts/validate-schema.mjs` |

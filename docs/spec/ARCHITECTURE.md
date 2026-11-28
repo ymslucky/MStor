@@ -69,12 +69,13 @@ routes → data/application → lib/domain → D1/R2 adapter
 4. 将 `user`、`selfId`、`selfUser`、`workspace`、`role` 写入 Hono context。
 5. route 执行业务用例并返回 JSON / stream。
 
-### 公开分享
+### 转存
 
-1. `/s` 页面和 `/api/s/*` 在 Access Bypass 应用中匿名可达。
-2. Worker 校验 token、撤销状态、有效期、提取码会话、下载次数。
-3. 响应设置 `no-referrer` 与 `noindex`。
-4. 匿名访问只能触达被分享子树，不能查询全站。
+1. `/t/<token>` 页面与 `/api/t/*` 协议端点由 Access Bypass 放行（仅这两条路径）。
+2. 页面本身不渲染对象内容：匿名请求得到 401，只提示登录；登录后显示摘要与「转存到我的空间」。
+3. 同实例转存：服务端按子树复制元数据、共享对象引用（不复制字节）。
+4. 跨实例转存：目标实例探测 `/api/meta` → 拉取 manifest → 后台作业逐项流式拉取并写入当前挂载后端。
+5. 协议端点只认 token，不认登录态；撤销后立即 404。
 
 ## 5. 文件树模型
 

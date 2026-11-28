@@ -28,25 +28,15 @@
 - act-as 时忽略客户端残留的普通 workspace header，目标必须是该用户默认空间。
 - 前端 query key / 本地状态必须随身份切换清理，避免缓存串号。
 
-## 4. 公开分享
+## 4. 转存链接
 
-必须同时满足：
+分享已退出产品面（ADR-0011）。链接的语义是「登录后复制到自己空间」：
 
-1. token 存在且未撤销；
-2. 未过期；
-3. 无密码或已持有有效匿名会话；
-4. 未超过最大下载次数；
-5. 目标文件属于分享节点子树；
-6. 提取码尝试未触发限流。
-
-安全要求：
-
-- 提取码使用 PBKDF2 与随机盐。
-- 失败尝试按 token + IP hash 限流。
-- 匿名页面设置 `Referrer-Policy: no-referrer`、`X-Robots-Tag: noindex, nofollow`。
-- 分享 URL 不包含内部 node id。
-- 撤销后必须立即不可访问。
-- 密码会话 cookie 必须 HttpOnly，并有短过期时间。
+1. `GET /api/t/:token` 需要登录，匿名一律 401，不返回对象名/大小/归属。
+2. 协议端点（manifest / objects）只凭 token 访问，供目标实例服务端拉取；这是能力模型，等价于「持有链接即可复制字节」（ADR-0013 §6）。
+3. 撤销后所有入口立即 404。
+4. 跨实例拉取只允许 https、拒绝 IP 字面量/内网主机名/非 443 端口，并先探测 `/api/meta` 确认来源是 MStor。
+5. 转存与创建都写审计（`transfer.create|revoke|import|import_remote|import_cancel`）。
 
 ## 5. 上传与内容安全
 

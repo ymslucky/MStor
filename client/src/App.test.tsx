@@ -28,9 +28,9 @@ test("未知路径回首页兜底（陈旧 SW 缓存的 /cdn-cgi/* 回调不再�
 
 test("/auth/renew 落地后按 next 回跳应用内路径", async () => {
   render(
-    <MemoryRouter initialEntries={["/auth/renew?next=/shares"]}>
+    <MemoryRouter initialEntries={["/auth/renew?next=/transfers"]}>
       <App />
     </MemoryRouter>,
   );
-  expect(await screen.findByText("我的分享")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "转存" })).toBeInTheDocument();
 });

@@ -61,6 +61,40 @@ export interface ShareRow {
   revoked_at: number | null;
 }
 
+export interface TransferLinkRow {
+  id: string;
+  workspace_id: string;
+  node_id: string;
+  token: string;
+  created_by: string | null;
+  imports: number;
+  last_import_at: number | null;
+  created_at: number;
+  revoked_at: number | null;
+}
+
+export interface ImportJobRow {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  parent_id: string;
+  source_kind: "local" | "remote";
+  source_origin: string | null;
+  source_token: string | null;
+  source_node_id: string | null;
+  status: "pending" | "running" | "cancelled" | "done" | "failed";
+  total_items: number;
+  done_items: number;
+  failed_items: number;
+  manifest: string | null;
+  mapping: string | null;
+  cursor: number;
+  error: string | null;
+  created_at: number;
+  updated_at: number;
+  finished_at: number | null;
+}
+
 export interface UploadRow {
   id: string;
   workspace_id: string;

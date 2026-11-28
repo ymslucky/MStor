@@ -14,12 +14,12 @@ import { makeQueryClient } from "./shell/queryClient";
 import Browser from "./pages/Browser";
 import SettingsPage from "./pages/SettingsPage";
 import LibraryPage from "./pages/LibraryPage";
-import SharePage from "./pages/SharePage";
-import SharesPage from "./pages/SharesPage";
+import TransferPage from "./pages/TransferPage";
 import TrashPage from "./pages/TrashPage";
 
-// 低频/管理页按需加载：平台管理页不进入首屏主包
+// 低频/管理页按需加载：平台管理页与转存管理不进入首屏主包
 const PlatformPage = lazy(() => import("./pages/PlatformPage"));
+const TransfersPage = lazy(() => import("./pages/TransfersPage"));
 
 const queryClient = makeQueryClient();
 
@@ -84,11 +84,11 @@ export default function App() {
       {/* 顶层兜底：任何未被内层接住的渲染异常都不会变成白屏 */}
       <ErrorBoundary>
         <Routes>
-          <Route path="/s/:token" element={<SharePage />} />
+          <Route path="/t/:token" element={<TransferPage />} />
           <Route path="/auth/renew" element={<RenewRedirect />} />
           <Route element={<RequireAuth />}>
             <Route path="/" element={<Browser />} />
-            <Route path="/shares" element={<SharesPage />} />
+            <Route path="/transfers" element={<TransfersPage />} />
             <Route path="/trash" element={<TrashPage />} />
             <Route path="/favorites" element={<LibraryPage kind="favorites" />} />
             <Route path="/recent" element={<LibraryPage kind="recent" />} />
@@ -101,7 +101,7 @@ export default function App() {
           {/* 兜底：任何未匹配路径（含陈旧 SW 缓存的 /cdn-cgi/* 授权回调）回首页，避免渲染空白页 */}
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-        {/* Toaster 提到全局：/s/:token 公开分享页在 AppShell 之外，也需要错误/成功反馈 */}
+        {/* Toaster 提到全局：/t/:token 转存页在 AppShell 之外，也需要错误/成功反馈 */}
         <Toaster />
       </ErrorBoundary>
     </QueryClientProvider>

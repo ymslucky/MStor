@@ -6,7 +6,9 @@ export const queryKeys = {
   me: ["me"] as const,
   files: (parentId: string) => ["files", parentId] as const,
   filesAll: ["files"] as const,
-  shares: ["shares"] as const,
+  transfers: ["transfers"] as const,
+  imports: ["imports"] as const,
+  transfer: (token: string) => ["transfer", token] as const,
   favorites: ["favorites"] as const,
   recent: ["library-recent"] as const,
   /** 标签库（tagId=null 表示标签列表本身） */
@@ -20,6 +22,4 @@ export const queryKeys = {
   adminSettings: ["admin-settings"] as const,
   storage: ["admin-storage"] as const,
   search: (q: string, sort: string, kind: string) => ["search", q, sort, kind] as const,
-  share: (token: string, password: string, attempt = 0) => ["share", token, password, attempt] as const,
-  shareChildren: (token: string, dirId: string, password: string) => ["share-children", token, dirId, password] as const,
 };

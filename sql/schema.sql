@@ -81,52 +81,46 @@ CREATE INDEX IF NOT EXISTS idx_nodes_trash ON nodes(workspace_id, deleted_at) WH
 CREATE INDEX IF NOT EXISTS idx_nodes_thumb ON nodes(workspace_id, thumb_key) WHERE thumb_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_nodes_dirs_tree ON nodes(workspace_id, path, name) WHERE is_dir = 1 AND deleted_at IS NULL AND name <> '';
 
--- 分享：token 外部可见；max_downloads 由原子 UPDATE 扣减；撤销即 revoked_at
-CREATE TABLE IF NOT EXISTS shares (
+-- 转存链接（ADR-0012）：token 外部可见，仅授予「复制到自己的空间」的能力，不提供匿名内容视图。
+-- 撤销 = revoked_at；imports 仅作可观测计数，不构成次数限制。
+CREATE TABLE IF NOT EXISTS transfer_links (
   id TEXT PRIMARY KEY,
   workspace_id TEXT NOT NULL REFERENCES workspaces(id),
   node_id TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
   token TEXT NOT NULL UNIQUE,
-  password_hash TEXT,
-  expires_at INTEGER,
-  max_downloads INTEGER,
-  downloads INTEGER NOT NULL DEFAULT 0,
-  last_download_at INTEGER,
+  created_by TEXT REFERENCES users(id),
+  imports INTEGER NOT NULL DEFAULT 0,
+  last_import_at INTEGER,
   created_at INTEGER NOT NULL,
   revoked_at INTEGER
 );
-CREATE INDEX IF NOT EXISTS idx_shares_node ON shares(node_id);
-CREATE INDEX IF NOT EXISTS idx_shares_active ON shares(workspace_id, created_at DESC) WHERE revoked_at IS NULL;
--- 分享提取码失败尝试（按 token+IP 哈希，5 次/10 分钟，锁定 10 分钟）
-CREATE TABLE IF NOT EXISTS share_auth_attempts (
-  key TEXT PRIMARY KEY,
-  failures INTEGER NOT NULL,
-  window_start INTEGER NOT NULL,
-  blocked_until INTEGER
-);
-CREATE INDEX IF NOT EXISTS idx_share_auth_window ON share_auth_attempts(window_start);
--- 密码分享短会话：匿名直链下载通过 HttpOnly cookie 授权，避免 fetch+blob 全量载入
-CREATE TABLE IF NOT EXISTS share_sessions (
-  id TEXT PRIMARY KEY,
-  share_id TEXT NOT NULL,
-  created_at INTEGER NOT NULL,
-  expires_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_share_sessions_expires ON share_sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_transfer_links_node ON transfer_links(node_id);
+CREATE INDEX IF NOT EXISTS idx_transfer_links_active ON transfer_links(workspace_id, created_at DESC) WHERE revoked_at IS NULL;
 
--- 分享下载明细：dedupe_key 防 Range/下载管理器重复计数
-CREATE TABLE IF NOT EXISTS share_downloads (
+-- 跨实例转存作业（ADR-0013）：先取 manifest，再按对象逐项拉取写入；游标可续跑。
+CREATE TABLE IF NOT EXISTS import_jobs (
   id TEXT PRIMARY KEY,
-  workspace_id TEXT NOT NULL,
-  share_id TEXT NOT NULL,
-  ip_hash TEXT,
-  ua_hash TEXT,
-  dedupe_key TEXT,
-  success INTEGER NOT NULL DEFAULT 1,
-  created_at INTEGER NOT NULL
+  workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+  user_id TEXT NOT NULL REFERENCES users(id),
+  parent_id TEXT NOT NULL,
+  source_kind TEXT NOT NULL CHECK (source_kind IN ('local','remote')),
+  source_origin TEXT,
+  source_token TEXT,
+  source_node_id TEXT,
+  status TEXT NOT NULL CHECK (status IN ('pending','running','cancelled','done','failed')),
+  total_items INTEGER NOT NULL DEFAULT 0,
+  done_items INTEGER NOT NULL DEFAULT 0,
+  failed_items INTEGER NOT NULL DEFAULT 0,
+  manifest TEXT,
+  mapping TEXT,
+  cursor INTEGER NOT NULL DEFAULT 0,
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  finished_at INTEGER
 );
-CREATE INDEX IF NOT EXISTS idx_share_downloads ON share_downloads(share_id, created_at DESC);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_share_downloads_dedupe ON share_downloads(share_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_import_jobs_status ON import_jobs(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_import_jobs_workspace ON import_jobs(workspace_id, created_at DESC);
 
 -- 分片上传会话：idempotency_key 防重复 init 产生第二个 R2 multipart
 CREATE TABLE IF NOT EXISTS uploads (

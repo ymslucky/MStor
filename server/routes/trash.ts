@@ -6,7 +6,7 @@ import { recordAudit } from "../lib/audit";
 import { publicNodes } from "../lib/nodes";
 import type { NodeRow } from "../types";
 
-// 回收站路由层：只做解析/序列化，业务函数在 data/trash（原先从这里导出，被 files/shares 反向 import）
+// 回收站路由层：只做解析/序列化，业务函数在 data/trash（原先从这里导出，被 files 反向 import）
 export const trash = new Hono<AppEnv>();
 
 trash.get("/", async (c) => {

@@ -1,8 +1,8 @@
-# MStor · 私有家庭云盘
+# MStor · 个人云空间
 
-MStor 是部署在 Cloudflare 上的私有家庭云盘。项目采用 **Workers + D1 + R2 + Cloudflare Access**，前端为 React 19 + Vite + Tailwind 4，提供文件树、上传下载、断点续传、秒传、分享、回收站、搜索、标签、收藏、通知、注册审核与审计能力。
+MStor 是部署在 Cloudflare 上的个人云空间。项目采用 **Workers + D1 + R2 + Cloudflare Access**，前端为 React 19 + Vite + Tailwind 4，提供文件树、上传下载、断点续传、秒传、转存链接（同实例 / 跨实例）、回收站、搜索、标签、收藏、通知、注册审核、存储后端挂载与审计能力。
 
-当前产品边界是 **每个 approved 用户一个私有个人空间**。团队共享空间、成员邀请、通用 SaaS 计费不是当前能力；相关历史决策见 `docs/decisions/DECISIONS.md`。
+当前产品边界是 **每个 approved 用户一个私有个人空间**。共享空间、成员邀请、通用 SaaS 计费不是当前能力；分享已退出产品面，改为「转存」（见 `docs/decisions/DECISIONS.md` ADR-0011/0012/0013）。
 
 ## 快速开始
 

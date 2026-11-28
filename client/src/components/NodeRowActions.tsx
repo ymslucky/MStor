@@ -31,7 +31,7 @@ export function NodeRowActions({
           <Star size={14} aria-hidden fill={favorited ? "currentColor" : "none"} />
         </RowAction>
       )}
-      <RowAction label={`分享 ${node.name}`} tone="violet" onClick={() => onShare(node)}>
+      <RowAction label={`转存 ${node.name}`} tone="violet" onClick={() => onShare(node)}>
         <Link2 size={14} aria-hidden />
       </RowAction>
       <RowAction label={`重命名 ${node.name}`} onClick={() => onRename(node)}>

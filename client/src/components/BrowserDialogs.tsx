@@ -2,7 +2,7 @@ import type { useBrowserDialogs } from "../hooks/useBrowserDialogs";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import MoveDialog from "./MoveDialog";
 import NameDialog from "./NameDialog";
-import ShareDialog from "./ShareDialog";
+import TransferDialog from "./TransferDialog";
 import { TagDialog } from "./TagDialog";
 
 type Dialogs = ReturnType<typeof useBrowserDialogs>;
@@ -30,12 +30,12 @@ interface Ops {
  * 状态由 useBrowserDialogs 提供，动作与 mutation 由页面注入（保持数据层归属清晰）。
  */
 export function BrowserDialogs({ dialogs, ops }: { dialogs: Dialogs; ops: Ops }) {
-  const { sharing, setSharing, creating, setCreating, renaming, setRenaming, deleting, setDeleting, moving, setMoving, copying, setCopying, tagging, setTagging } = dialogs;
+  const { transferNode, setTransferNode, creating, setCreating, renaming, setRenaming, deleting, setDeleting, moving, setMoving, copying, setCopying, tagging, setTagging } = dialogs;
   const { mkDir, rename, remove, move, copy, purgeNow, deleteBusy } = ops;
 
   return (
     <>
-      {sharing && <ShareDialog node={sharing} onClose={() => setSharing(null)} />}
+      {transferNode && <TransferDialog node={transferNode} onClose={() => setTransferNode(null)} />}
       {tagging && <TagDialog node={tagging} onClose={() => setTagging(null)} />}
       {creating && (
         <NameDialog

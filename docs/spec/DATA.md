@@ -27,12 +27,10 @@
 - `file_versions`：版本管理预留，当前无产品功能。
 - `operations`：移动/改名短期撤销载荷。
 
-### 分享
+### 转存
 
-- `shares`：公开 token、提取码哈希、有效期、次数、撤销状态。
-- `share_auth_attempts`：提取码尝试限流。
-- `share_sessions`：密码分享匿名短会话。
-- `share_downloads`：下载计数与去重。
+- `transfer_links`：转存链接（token 能力凭据，可撤销；不提供匿名内容视图）。
+- `import_jobs`：跨实例转存作业（manifest/mapping 游标、进度、失败项）。
 
 ### 使用与整理
 

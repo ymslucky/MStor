@@ -70,7 +70,7 @@ export function DetailPane({ node, onClose, onDownload, onShare, onRename, onMov
         )}
         <Button size="sm" variant="ghost" onClick={() => onShare(node)}>
           <Link2 size={14} aria-hidden />
-          分享
+          转存
         </Button>
         <Button size="sm" variant="ghost" onClick={() => onRename(node)}>
           <Pencil size={14} aria-hidden />

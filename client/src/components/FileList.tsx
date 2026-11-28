@@ -382,7 +382,7 @@ export default function FileList({
             {download}
             {onShare && (
               <RowAction
-                label={`分享 ${n.name}`}
+                label={`转存 ${n.name}`}
                 tone="violet"
                 onClick={(e) => {
                   e.stopPropagation();

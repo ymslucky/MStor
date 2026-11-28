@@ -62,7 +62,7 @@ export function useNodeActions(h: Handlers) {
           },
         ]),
     {
-      label: "分享",
+      label: "转存",
       icon: <Share2 size={14} aria-hidden />,
       onClick: () => {
         h.closeMenu();

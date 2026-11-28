@@ -35,7 +35,7 @@ function parseIndexNames(sql: string): Set<string> {
   return names;
 }
 
-const EXPECTED_TABLES = ["users", "nodes", "shares", "uploads", "settings", "orphan_objects", "nodes_fts"];
+const EXPECTED_TABLES = ["users", "nodes", "transfer_links", "import_jobs", "uploads", "settings", "orphan_objects", "nodes_fts"];
 
 test("schema.sql 与 migrations 建出的表结构一致", async () => {
   const parsed = parseTables(schemaSql);

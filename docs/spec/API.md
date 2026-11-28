@@ -90,19 +90,29 @@ Admin act-as：
 - `POST /api/trash/:id/restore`
 - `DELETE /api/trash/:id`
 
-### 分享（认证）
+### 转存（需登录）
 
-- `POST /api/shares`
-- `GET /api/shares`
-- `DELETE /api/shares/:id`
-- `POST /api/shares/batch-revoke`
+- `POST /api/transfers`：`{ nodeId }` → `{ id, token, url }`
+- `GET /api/transfers`：自己创建的链接
+- `DELETE /api/transfers/:id`：撤销
 
-### 公开分享（匿名）
+### 转存链接（同实例，需登录）
 
-- `GET /api/s/:token`
-- `GET /api/s/:token/children/:dirId`
+- `GET /api/t/:token`：链接摘要（匿名 401，不泄露对象信息）
+- `POST /api/t/:token/import`：复制到自己的空间（`parentId` 默认根目录）
 
-公开内容/下载路径由分享元数据返回，必须经过 token / 会话 / 次数校验。
+### 跨实例转存协议（只认 token，供目标实例服务端拉取）
+
+- `GET /api/t/:token/manifest`：实例标识 + 对象树（≤2000 项）
+- `GET /api/t/:token/objects/:nodeId`：对象字节流（支持 Range；仅链接子树内）
+- `GET /api/meta`：`{ app: "mstor", protocol: 1, instance, name }`
+
+### 跨实例转存作业（需登录）
+
+- `POST /api/imports`：`{ url, parentId }` → 作业
+- `GET /api/imports`、`GET /api/imports/:id`
+- `POST /api/imports/:id/run`：推进一批（cron 也会推进）
+- `DELETE /api/imports/:id`：取消
 
 ### 搜索与整理
 
