@@ -270,9 +270,9 @@ input, textarea { caret-color: var(--accent); }
 @media (prefers-color-scheme: dark) {
   :root:not([data-skin="slate"]):not([data-skin="brutal"]) .desktop {
     background:
-      radial-gradient(1100px 640px at 14% -12%, rgb(58 66 84 / 0.55), transparent 62%),
-      radial-gradient(900px 620px at 90% 6%, rgb(40 44 58 / 0.6), transparent 64%),
-      linear-gradient(160deg, #1b1b1e 0%, #141416 58%, #191817 100%);
+      radial-gradient(1100px 640px at 14% -12%, rgb(76 86 108 / 0.62), transparent 62%),
+      radial-gradient(900px 620px at 90% 6%, rgb(52 58 76 / 0.7), transparent 64%),
+      linear-gradient(160deg, #1d1d21 0%, #141416 58%, #1a1918 100%);
   }
 }
 @media (max-width: 900px) {
@@ -618,6 +618,14 @@ html[data-skin="brutal"] .toolbar,
 html[data-skin="brutal"] .titlebar {
   backdrop-filter: none;
   background: var(--surface-sidebar);
+}
+
+/* 移动端：铺满屏幕时没有「窗口」可关，隐藏信号灯与右侧占位，标题居中。
+   放在文件末尾，保证覆盖前面 .traffic/.titlebar 的基础样式（同特异性下后者生效）。 */
+@media (max-width: 900px) {
+  .traffic { display: none; }
+  .titlebar { justify-content: center; }
+  .titlebar > [aria-hidden].w-\[52px\] { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

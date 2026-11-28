@@ -60,5 +60,4 @@ export const PAGE_TITLES: Record<string, string> = {
   "/settings": "设置",
   "/platform/users": "用户管理",
   "/platform/audit": "日志审计",
-  "/design": "设计系统",
 };

@@ -26,15 +26,6 @@ test("未知路径回首页兜底（陈旧 SW 缓存的 /cdn-cgi/* 回调不再�
   expect((await screen.findAllByText("MStor")).length).toBeGreaterThan(0);
 });
 
-test("懒加载的 /design 页经 Suspense 正常渲染", async () => {
-  render(
-    <MemoryRouter initialEntries={["/design"]}>
-      <App />
-    </MemoryRouter>,
-  );
-  expect(await screen.findByText("设计系统 v11 · Atelier Studio")).toBeInTheDocument();
-});
-
 test("/auth/renew 落地后按 next 回跳应用内路径", async () => {
   render(
     <MemoryRouter initialEntries={["/auth/renew?next=/shares"]}>

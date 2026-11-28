@@ -26,7 +26,7 @@ export function LibraryRail({
       </div>
 
       {workspaceName && (
-        <p className="truncate px-3 pb-2 text-2xs text-ink-3" title={workspaceName}>
+        <p className="sr-only" aria-label="当前空间">
           {workspaceName}
         </p>
       )}

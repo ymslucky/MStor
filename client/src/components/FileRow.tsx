@@ -46,7 +46,11 @@ export function FileRowCells({ row, selectable, checkboxEl, copyButton, badge, a
         >
           {truncateMiddle(node.name)}
         </button>
-        {copyButton && <span className="hidden md:inline-flex">{copyButton}</span>}
+        {copyButton && (
+          <span className="hidden opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 md:inline-flex">
+            {copyButton}
+          </span>
+        )}
         {badge}
       </span>
       {showSize && <span className="row-meta truncate px-2 text-right">{formatBytes(node.size)}</span>}

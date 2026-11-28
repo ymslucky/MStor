@@ -13,7 +13,7 @@ function FilterChips<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-1.5">
+    <div role="group" aria-label={label} className="segmented max-w-full flex-wrap">
       {options.map((o) => {
         const active = value === o.value;
         return (
@@ -21,11 +21,7 @@ function FilterChips<T extends string>({
             key={o.value}
             type="button"
             aria-pressed={active}
-            className={
-              active
-                ? "rounded-chip border border-primary/25 bg-primary-soft px-3 py-1 text-xs font-medium text-primary-text transition-colors"
-                : "rounded-chip border border-line bg-surface-1 px-3 py-1 text-xs text-ink-2 transition-colors hover:border-line-strong hover:text-ink"
-            }
+            className="whitespace-nowrap"
             onClick={() => onChange(value === o.value && !options.some((x) => x.value === "all") ? ("all" as T) : o.value)}
           >
             {o.label}

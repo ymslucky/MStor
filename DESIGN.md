@@ -67,7 +67,8 @@ space-base: 4
 - **Toolbar**：左侧当前空间与身份，右侧全局搜索、通知；按钮 28px。
 - **Segmented control**：`--control-fill` 底、2px 内边距、当前段白底 + hairline 阴影；用于列表/网格切换。
 - **Search field**：28px 高、圆角 7、内阴影；聚焦时 3px 蓝色光晕。
-- **Row**：32px 高、圆角 6、整行选蓝；hover 只变底色；文件名 13px，元数据 11px 三级灰。
+- **Row**：32px 高、圆角 6、整行选蓝；hover 只变底色；文件名 13px，元数据 11px 三级灰。行内次要操作（复制链接、分享）在桌面端 hover / 选中时出现，主操作永远经双击、右键菜单或批量条可达——不允许把核心动作藏在 hover 里。
+- **Filter chips**：用分段控件（`.segmented`）承载，而不是彩色胶囊墙；每组独立、当前项为白底描边。
 - **List header**：26px，11px 三级灰，底部 1px 分隔。
 - **Sheet/Dialog**：14px 圆角、浮动阴影、`anim-sheet` 入场；不做全屏遮罩的深色命令轨。
 - **Empty state**：说明当前目录状态，并给出上传/新建的下一步。

@@ -18,8 +18,7 @@ import SharePage from "./pages/SharePage";
 import SharesPage from "./pages/SharesPage";
 import TrashPage from "./pages/TrashPage";
 
-// 低频/管理页按需加载：设计系统页与平台管理页不进入首屏主包
-const DesignPage = lazy(() => import("./pages/DesignPage"));
+// 低频/管理页按需加载：平台管理页不进入首屏主包
 const PlatformPage = lazy(() => import("./pages/PlatformPage"));
 
 const queryClient = makeQueryClient();
@@ -94,7 +93,6 @@ export default function App() {
             <Route path="/favorites" element={<LibraryPage kind="favorites" />} />
             <Route path="/recent" element={<LibraryPage kind="recent" />} />
             <Route path="/tags" element={<LibraryPage kind="tags" />} />
-            <Route path="/design" element={<DesignPage />} />
             <Route path="/settings" element={<Navigate to="/settings/account" replace />} />
             <Route path="/settings/:tab" element={<SettingsRoute />} />
             <Route path="/platform/users" element={<PlatformPage kind="users" />} />

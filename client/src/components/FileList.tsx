@@ -372,7 +372,7 @@ export default function FileList({
       );
     return (
       <span
-        className="flex shrink-0 items-center justify-end gap-0.5 px-1"
+        className="flex shrink-0 items-center justify-end gap-0.5 px-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 max-md:opacity-100"
         onClick={(e) => e.stopPropagation()}
         onDoubleClick={(e) => e.stopPropagation()}
       >

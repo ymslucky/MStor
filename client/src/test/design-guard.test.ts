@@ -28,9 +28,7 @@ function walk(dir: string): string[] {
 }
 
 test("UI 实现不包含 OpenDesign 反模式", () => {
-  const files = walk(ROOT).filter(
-    (f) => !f.includes(".test.") && !f.endsWith("pages/DesignPage.tsx"),
-  );
+  const files = walk(ROOT).filter((f) => !f.includes(".test."));
   const violations: string[] = [];
   for (const file of files) {
     const text = readFileSync(file, "utf8");
