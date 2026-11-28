@@ -69,20 +69,6 @@ const apiResponse = (url) => {
   if (p === "/api/me") return ME;
   if (p === "/api/files") return { nodes: FILES, breadcrumb: [], rootId: "root" };
   if (p === "/api/dirs/tree") return { dirs: [], truncated: false };
-  if (p === "/api/shares") {
-    const share = (id, name, token, expires, downloads, max) => ({
-      id, node_id: "f" + id, token, expires_at: expires, downloads,
-      created_at: NOW - 86400000, node_name: name, node_is_dir: 0, node_size: 482112,
-      max_downloads: max, last_download_at: downloads > 0 ? NOW - 3600000 : null,
-    });
-    return {
-      shares: [
-        share("s1", "年度预算 2027.xlsx", "tok-active", NOW + 86400000, 3, null),
-        share("s2", "旧版发布说明.md", "tok-old", NOW - 3600000, 1, null),
-        share("s3", "设计交付物.zip", "tok-used", null, 5, 5),
-      ],
-    };
-  }
   if (p === "/api/trash") return { nodes: [] };
   if (p === "/api/transfers") return { links: [] };
   if (p === "/api/imports") return { jobs: [] };
