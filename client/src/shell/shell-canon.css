@@ -154,3 +154,13 @@
 .app-shell .content-surface button:not([aria-label]):not([disabled]) {
   min-height: 30px;
 }
+
+/* 配额环的轨道在白色侧栏上要看得见（复核 minor：轨道对比度 ~1.2:1） */
+.app-shell .app-sidebar circle.stroke-line {
+  stroke: var(--color-line-strong);
+}
+
+/* 状态栏文字不低于 11px（复核 minor：状态信息字号过小） */
+.app-shell [data-testid="status-bar"] {
+  font-size: 11px;
+}
