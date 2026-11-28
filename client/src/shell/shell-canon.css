@@ -130,3 +130,14 @@
 .app-shell .content-surface input[type="search"] {
   min-height: 30px;
 }
+
+/* canon：玻璃/高光属于被替换的世界，旧页面统一为实心面板 */
+.app-shell .content-surface .glass {
+  background: var(--color-surface-1);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+}
+.app-shell .content-surface .sheen::before { display: none; }
