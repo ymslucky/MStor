@@ -7,9 +7,9 @@ import { Skeleton } from "./Skeleton";
  */
 export function ListSkeleton({ rows = 4, className = "" }: { rows?: number; className?: string }) {
   return (
-    <div aria-busy="true" className={cn("space-y-2", className)}>
+    <div aria-busy="true" className={cn("space-y-1.5", className)}>
       {Array.from({ length: rows }, (_, i) => (
-        <Skeleton key={i} className="h-10 w-full" />
+        <Skeleton key={i} className="h-8 w-full" />
       ))}
     </div>
   );

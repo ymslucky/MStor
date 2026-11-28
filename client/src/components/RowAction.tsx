@@ -27,7 +27,7 @@ export function RowAction({
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${TONES[tone]} ${className}`}
+      className={`inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[6px] transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[color:var(--selection-bg)] ${TONES[tone]} ${className}`}
       {...rest}
     />
   );
