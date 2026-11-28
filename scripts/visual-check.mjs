@@ -66,6 +66,9 @@ const USER = (id, name, admin, disabled = false, quota = 53687091200) => ({
 
 const apiResponse = (url, method = "GET") => {
   const p = url.pathname;
+  if (p === "/api/files" && url.searchParams.get("parentId") === "fail") {
+    return { __status: 500, body: { error: { code: "INTERNAL", message: "服务器暂时不可用" } } };
+  }
   if (p === "/api/me") return ME;
   if (p === "/api/files") return { nodes: FILES, breadcrumb: [], rootId: "root" };
   if (p === "/api/dirs/tree") return { dirs: [], truncated: false };
@@ -142,8 +145,14 @@ function startStaticServer() {
         return;
       }
       if (u.pathname.startsWith("/api/")) {
+        const mocked = apiResponse(u, req.method);
+        if (mocked && mocked.__status) {
+          res.writeHead(mocked.__status, { "content-type": "application/json" });
+          res.end(JSON.stringify(mocked.body));
+          return;
+        }
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify(apiResponse(u, req.method)));
+        res.end(JSON.stringify(mocked));
         return;
       }
       let file = path.join(DIST, decodeURIComponent(u.pathname));
@@ -387,6 +396,10 @@ const CASES = [
   { name: "dark-trash", path: "/trash", width: 1440, height: 900, marker: "回收站", dark: true },
   { name: "dark-settings", path: "/settings/account", width: 1440, height: 900, marker: "账户信息", dark: true },
   { name: "dark-transfers", path: "/transfers", width: 1440, height: 900, marker: "从链接转存", dark: true },
+  {
+    name: "files-error", path: "/?dir=fail", width: 1440, height: 900, marker: "全部文件",
+    check: "document.body.innerText.includes('这个文件夹没能打开') && document.body.innerText.includes('重试')",
+  },
   {
     name: "files-filter-empty", path: "/", width: 1440, height: 900, marker: "全部文件",
     setup: "localStorage.setItem('mstor.explorer.view','table'); location.reload(); true",
