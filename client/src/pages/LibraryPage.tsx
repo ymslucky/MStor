@@ -252,15 +252,22 @@ export default function LibraryPage({ kind }: { kind: Kind }) {
             {nodes.length === 0 ? (
               <EmptyState icon={meta.icon} title={tagId ? "该标签下暂无文件" : meta.empty} />
             ) : (
-              <div className="divide-y divide-line">
-                {nodes.map((n) => (
-                  <NodeRow
-                    key={n.id}
-                    node={n}
-                    onRemoveFavorite={kind === "favorites" ? (node) => unfavorite.mutate(node.id) : undefined}
-                  />
-                ))}
-              </div>
+              <>
+                <div className="flex items-center px-3 pb-1.5 text-2xs text-ink-3" aria-hidden>
+                  <span className="ml-[30px] flex-1">名称</span>
+                  <span className="w-20 text-right">大小</span>
+                  <span className="hidden w-28 text-right sm:block">修改时间</span>
+                </div>
+                <div className="divide-y divide-line">
+                  {nodes.map((n) => (
+                    <NodeRow
+                      key={n.id}
+                      node={n}
+                      onRemoveFavorite={kind === "favorites" ? (node) => unfavorite.mutate(node.id) : undefined}
+                    />
+                  ))}
+                </div>
+              </>
             )}
           </AsyncState>
         )}
