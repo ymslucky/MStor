@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronRight, Download, File as FileIcon,
+  ArrowLeft, ArrowRight, ArrowUp, ChevronLeft, ChevronRight, Download, ExternalLink, File as FileIcon,
   FileArchive, FileImage, FileText, FileVideo, Folder, FolderOpen, FolderPlus, Info, LayoutGrid, Link2,
-  List, Menu as MenuIcon, MoreHorizontal, Move, PanelRight, Pencil, RefreshCw, Search, Trash2, Upload, X,
+  List, Menu as MenuIcon, MoreHorizontal, Move, PanelRight, Pencil, RefreshCw, RotateCw, Search, Trash2, Upload, X,
 } from "lucide-react";
 import {
   batchDeleteNodes, batchMoveNodes, contentUrl, createDir, deleteNode, moveNode, renameNode,
@@ -29,26 +29,60 @@ type DialogState =
   | { kind: "link"; url: string; name: string }
   | null;
 
+type ChipKind = "dir" | "image" | "video" | "doc" | "archive" | "file";
+
+function chipKind(n: { is_dir: 0 | 1; mime: string | null }): ChipKind {
+  if (n.is_dir) return "dir";
+  const kind = kindOf({ is_dir: 0, mime: n.mime } as Node);
+  const m = (n.mime ?? "").toLowerCase();
+  if (m.includes("zip") || m.includes("archive") || m.includes("compressed")) return "archive";
+  if (kind === "image") return "image";
+  if (kind === "video") return "video";
+  if (kind === "doc") return "doc";
+  return "file";
+}
+
+function iconFor(n: { is_dir: 0 | 1; mime: string | null }, size = 14) {
+  const kind = chipKind(n);
+  if (kind === "dir") return <Folder size={size} strokeWidth={1.7} aria-hidden />;
+  if (kind === "image") return <FileImage size={size} strokeWidth={1.7} aria-hidden />;
+  if (kind === "video") return <FileVideo size={size} strokeWidth={1.7} aria-hidden />;
+  if (kind === "doc") return <FileText size={size} strokeWidth={1.7} aria-hidden />;
+  if (kind === "archive") return <FileArchive size={size} strokeWidth={1.7} aria-hidden />;
+  return <FileIcon size={size} strokeWidth={1.7} aria-hidden />;
+}
+
+function IconChip({ node, size = 13 }: { node: { is_dir: 0 | 1; mime: string | null }; size?: number }) {
+  return (
+    <span className="ms-icon-chip" data-kind={chipKind(node)} aria-hidden>
+      {iconFor(node, size)}
+    </span>
+  );
+}
+
+function copyText(text: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text).catch(() => undefined);
+  const el = document.createElement("textarea");
+  el.value = text;
+  el.style.position = "fixed";
+  el.style.opacity = "0";
+  document.body.appendChild(el);
+  el.select();
+  document.execCommand("copy");
+  el.remove();
+  return Promise.resolve();
+}
+
 function useNotice() {
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const timer = useRef<number | null>(null);
   const show = useCallback((text: string, tone: "info" | "error" = "info") => {
     setNotice({ text, tone });
     if (timer.current) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setNotice(null), 3200);
+    timer.current = window.setTimeout(() => setNotice(null), 3400);
   }, []);
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
   return { notice, show };
-}
-
-function iconFor(n: { is_dir: 0 | 1; mime: string | null }, size = 15) {
-  if (n.is_dir) return <Folder size={size} strokeWidth={1.7} aria-hidden />;
-  const kind = kindOf({ is_dir: 0, mime: n.mime } as Node);
-  if (kind === "image") return <FileImage size={size} strokeWidth={1.7} aria-hidden />;
-  if (kind === "video") return <FileVideo size={size} strokeWidth={1.7} aria-hidden />;
-  if (kind === "doc") return <FileText size={size} strokeWidth={1.7} aria-hidden />;
-  if ((n.mime ?? "").includes("zip") || (n.mime ?? "").includes("archive")) return <FileArchive size={size} strokeWidth={1.7} aria-hidden />;
-  return <FileIcon size={size} strokeWidth={1.7} aria-hidden />;
 }
 
 export default function Explorer({ me }: { me: Me }) {
@@ -69,11 +103,13 @@ export default function Explorer({ me }: { me: Me }) {
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [osDrag, setOsDrag] = useState(false);
   const [scrollTop, setScrollTop] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const allRef = useRef<HTMLInputElement>(null);
   const uploadState = useUploadQueueState();
   const uploadActions = useUploadQueueActions();
 
@@ -88,6 +124,11 @@ export default function Explorer({ me }: { me: Me }) {
   const inspected = selectedNodes.length === 1 ? selectedNodes[0] : null;
   const tree = useMemo(() => buildTree(treeQuery.data?.dirs ?? []), [treeQuery.data]);
   const treeRows = useMemo(() => visibleTreeRows(tree, expanded), [tree, expanded]);
+  const previewSiblings = useMemo(() => visible.filter((n) => !n.is_dir), [visible]);
+  const crumbs = listing.data?.breadcrumb ?? [];
+  const currentName = crumbs.length ? crumbs[crumbs.length - 1]!.name : "全部文件";
+  const dirPath = crumbs.length ? `/${crumbs.map((c) => c.name).join("/")}` : "/";
+  const nodePath = (name: string) => (dirPath === "/" ? `/${name}` : `${dirPath}/${name}`);
 
   // 进入目录时自动展开祖先链，保证树能定位当前目录
   const currentDir = nav.current;
@@ -101,6 +142,13 @@ export default function Explorer({ me }: { me: Me }) {
       return next;
     });
   }, [currentDir, tree]);
+
+  // 标题随目录变化，便于多标签页区分
+  useEffect(() => {
+    const prev = document.title;
+    document.title = `${currentName} · MStor`;
+    return () => { document.title = prev; };
+  }, [currentName]);
 
   const invalidateFiles = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["files"] });
@@ -158,9 +206,18 @@ export default function Explorer({ me }: { me: Me }) {
     void treeQuery.refetch();
   }, [listing, treeQuery]);
 
+  const copy = useCallback(
+    (text: string, label: string) => {
+      void copyText(text).then(() => show(`${label}已复制`));
+    },
+    [show],
+  );
+
   /* —— 排序 —— */
   const sortBy = (key: SortKey) => prefs.toggleSort(key);
   const sortMark = (key: SortKey) => (prefs.sort.key === key ? (prefs.sort.dir === "asc" ? "↑" : "↓") : "");
+  const ariaSort = (key: SortKey): "ascending" | "descending" | undefined =>
+    prefs.sort.key === key ? (prefs.sort.dir === "asc" ? "ascending" : "descending") : undefined;
 
   /* —— 键盘 —— */
   useEffect(() => {
@@ -187,6 +244,12 @@ export default function Explorer({ me }: { me: Me }) {
       } else if (e.key === "ArrowUp" || e.key === "k") {
         e.preventDefault();
         setFocusIndex((i) => Math.max(0, i - 1));
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        setFocusIndex(0);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        setFocusIndex(Math.max(0, count - 1));
       } else if (e.key === "ArrowRight" && prefs.view === "grid") {
         setFocusIndex((i) => Math.min(count - 1, i + 1));
       } else if (e.key === "ArrowLeft" && prefs.view === "grid") {
@@ -231,6 +294,13 @@ export default function Explorer({ me }: { me: Me }) {
     row?.scrollIntoView?.({ block: "nearest" });
   }, [focusIndex, prefs.view]);
 
+  // 全选复选框的半选态只能通过 DOM 属性表达
+  const allChecked = visible.length > 0 && selectedNodes.length === visible.length;
+  const someChecked = selectedNodes.length > 0 && !allChecked;
+  useEffect(() => {
+    if (allRef.current) allRef.current.indeterminate = someChecked;
+  }, [someChecked]);
+
   /* —— 拖拽移动 —— */
   const dragIds = (e: React.DragEvent): string[] => {
     try {
@@ -259,30 +329,34 @@ export default function Explorer({ me }: { me: Me }) {
   const onFileDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setDropTarget(null);
+    setOsDrag(false);
     const files = Array.from(e.dataTransfer.files ?? []);
     if (files.length) uploadActions.add(files, nav.current);
   };
 
-  const crumbs = listing.data?.breadcrumb ?? [];
   const activeUploads = uploadState.items.filter((i) => i.status === "pending" || i.status === "uploading" || i.status === "error");
+  const failedCount = activeUploads.filter((i) => i.status === "error").length;
   const displayNodes = visible.length > 400 ? visible.slice(Math.max(0, Math.floor(scrollTop / 28) - 10), Math.floor(scrollTop / 28) + 40) : visible;
   const offset = displayNodes.length === visible.length ? 0 : Math.max(0, Math.floor(scrollTop / 28) - 10);
+  const quotaPct = me.quotaBytes > 0 ? Math.min(100, (me.usedBytes / me.quotaBytes) * 100) : 0;
 
   return (
     <div className="ms-root" ref={rootRef}>
       {/* 顶栏 */}
       <div className="ms-topbar">
-        <div className="ms-brand"><span className="ms-brand-dot" aria-hidden />MStor</div>
-        <button className="ms-icon-btn" aria-label="返回" disabled={!nav.canBack} onClick={nav.back}><ArrowLeft size={15} aria-hidden /></button>
-        <button className="ms-icon-btn" aria-label="前进" disabled={!nav.canForward} onClick={nav.forward}><ArrowRight size={15} aria-hidden /></button>
-        <button className="ms-icon-btn" aria-label="上一级" onClick={() => nav.go(crumbs.length > 1 ? crumbs[crumbs.length - 2]!.id : "")}><ArrowUp size={15} aria-hidden /></button>
+        <div className="ms-brand"><span className="ms-brand-dot" aria-hidden /><span className="ms-brand-name">MStor<em>Explorer</em></span></div>
+        <div className="ms-nav-group">
+          <button className="ms-icon-btn" aria-label="返回" title="返回（Alt+←）" disabled={!nav.canBack} onClick={nav.back}><ArrowLeft size={15} aria-hidden /></button>
+          <button className="ms-icon-btn" aria-label="前进" title="前进（Alt+→）" disabled={!nav.canForward} onClick={nav.forward}><ArrowRight size={15} aria-hidden /></button>
+          <button className="ms-icon-btn" aria-label="上一级" title="上一级" onClick={() => nav.jump(crumbs.length > 1 ? crumbs[crumbs.length - 2]!.id : "")}><ArrowUp size={15} aria-hidden /></button>
+        </div>
         <nav className="ms-crumb" aria-label="路径">
-          <button onClick={() => nav.go("")} aria-current={crumbs.length === 0 ? "page" : undefined}>全部文件</button>
+          <button onClick={() => openDir("")} aria-current={crumbs.length === 0 ? "page" : undefined}>全部文件</button>
           {crumbs.map((c, i) => (
             <span key={c.id} style={{ display: "contents" }}>
               <span className="ms-crumb-sep" aria-hidden>›</span>
               <button
-                onClick={() => nav.go(c.id)}
+                onClick={() => openDir(c.id)}
                 aria-current={i === crumbs.length - 1 ? "page" : undefined}
                 title={c.name}
               >
@@ -292,7 +366,7 @@ export default function Explorer({ me }: { me: Me }) {
           ))}
         </nav>
         <div className="ms-toolbar">
-          <label className="ms-search" title="搜索文件（Ctrl/⌘ + K）">
+          <label className="ms-search" title="筛选当前文件夹（/ 聚焦）">
             <Search size={14} aria-hidden />
             <input
               ref={searchRef}
@@ -301,13 +375,17 @@ export default function Explorer({ me }: { me: Me }) {
               placeholder="筛选当前文件夹"
               aria-label="筛选当前文件夹"
             />
-            {nameQuery && <button className="ms-icon-btn" style={{ width: 18, height: 18 }} aria-label="清除筛选" onClick={() => setNameQuery("")}><X size={12} aria-hidden /></button>}
+            {nameQuery ? (
+              <button className="ms-icon-btn" style={{ width: 18, height: 18 }} aria-label="清除筛选" onClick={() => setNameQuery("")}><X size={12} aria-hidden /></button>
+            ) : (
+              <span className="ms-kbd" aria-hidden>/</span>
+            )}
           </label>
-          <button className="ms-icon-btn ms-hide-mobile" aria-label="全局搜索" onClick={() => setPaletteOpen(true)}><Search size={15} aria-hidden /></button>
+          <button className="ms-icon-btn ms-hide-mobile" aria-label="全局搜索" title="全局搜索（Ctrl/⌘+K）" onClick={() => setPaletteOpen(true)}><Search size={15} aria-hidden /></button>
           <span className="ms-sep ms-hide-mobile" aria-hidden />
-          <button className="ms-icon-btn ms-hide-mobile" aria-label="目录树" aria-pressed={treeOpen} onClick={() => setTreeOpen((v) => !v)}><MenuIcon size={15} aria-hidden /></button>
-          <button className="ms-icon-btn ms-hide-mobile" aria-label="详情栏" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen((v) => !v)}><PanelRight size={15} aria-hidden /></button>
-          <button className="ms-icon-btn" aria-label="刷新" onClick={refresh}><RefreshCw size={14} aria-hidden /></button>
+          <button className="ms-icon-btn" aria-label="目录树" aria-pressed={treeOpen} title="目录树" onClick={() => setTreeOpen((v) => !v)}><MenuIcon size={15} aria-hidden /></button>
+          <button className="ms-icon-btn ms-hide-mobile" aria-label="详情栏" aria-pressed={inspectorOpen} title="详情栏" onClick={() => setInspectorOpen((v) => !v)}><PanelRight size={15} aria-hidden /></button>
+          <button className="ms-icon-btn" aria-label="刷新" title="刷新" onClick={refresh}><RefreshCw size={14} aria-hidden /></button>
         </div>
       </div>
 
@@ -316,10 +394,10 @@ export default function Explorer({ me }: { me: Me }) {
         <aside className="ms-sidebar" data-open={treeOpen} aria-label="目录树">
           <div className="ms-side-head">
             <FolderOpen size={13} aria-hidden />目录
-            <span style={{ marginLeft: "auto" }}>{treeRows.length}</span>
+            <span className="ms-num" style={{ marginLeft: "auto" }}>{treeRows.length}</span>
           </div>
           <div className="ms-tree">
-            <button className="ms-tree-row" aria-current={nav.current === ""} onClick={() => openDir("")}>
+            <button className="ms-tree-row" aria-current={nav.current === ""} onClick={() => openDir("")} title="全部文件">
               <span className="ms-tree-caret" aria-hidden />
               <Folder size={13} aria-hidden />
               <span className="ms-tree-name">全部文件</span>
@@ -349,23 +427,29 @@ export default function Explorer({ me }: { me: Me }) {
         {/* 主区 */}
         <main
           className="ms-main"
-          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes("Files")) {
+              e.preventDefault();
+              setOsDrag(true);
+            }
+          }}
+          onDragLeave={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as globalThis.Node)) setOsDrag(false); }}
           onDrop={onFileDrop}
           onClick={() => setMenu(null)}
         >
           <div className="ms-filters">
-            <button className="ms-icon-btn" aria-label="新建文件夹" title="新建文件夹（Ctrl/⌘ + Shift + N）" onClick={() => setDialog({ kind: "new" })}><FolderPlus size={15} aria-hidden /></button>
-            <button className="ms-icon-btn" aria-label="上传文件" onClick={() => fileInput.current?.click()}><Upload size={15} aria-hidden /></button>
-            <button className="ms-icon-btn" aria-label="上传文件夹" onClick={() => folderInput.current?.click()}><FolderOpen size={15} aria-hidden /></button>
+            <button className="ms-icon-btn" aria-label="新建文件夹" title="新建文件夹" onClick={() => setDialog({ kind: "new" })}><FolderPlus size={15} aria-hidden /></button>
+            <button className="ms-icon-btn" aria-label="上传文件" title="上传文件" onClick={() => fileInput.current?.click()}><Upload size={15} aria-hidden /></button>
+            <button className="ms-icon-btn" aria-label="上传文件夹" title="上传文件夹" onClick={() => folderInput.current?.click()}><FolderOpen size={15} aria-hidden /></button>
             <span className="ms-sep" aria-hidden />
-            <select className="ms-select" aria-label="类型" value={prefs.type} onChange={(e) => prefs.setType(e.target.value as typeof prefs.type)}>
+            <select className="ms-select" aria-label="类型" title="按类型筛选" value={prefs.type} onChange={(e) => prefs.setType(e.target.value as typeof prefs.type)}>
               <option value="all">全部类型</option>
               <option value="dir">文件夹</option>
               <option value="image">图片</option>
               <option value="video">视频</option>
               <option value="doc">文档</option>
             </select>
-            <select className="ms-select" aria-label="修改时间" value={prefs.time} onChange={(e) => prefs.setTime(e.target.value as typeof prefs.time)}>
+            <select className="ms-select" aria-label="修改时间" title="按修改时间筛选" value={prefs.time} onChange={(e) => prefs.setTime(e.target.value as typeof prefs.time)}>
               <option value="all">全部时间</option>
               <option value="today">今天</option>
               <option value="7d">近 7 天</option>
@@ -374,20 +458,21 @@ export default function Explorer({ me }: { me: Me }) {
             {(nameQuery || prefs.type !== "all" || prefs.time !== "all") && (
               <button className="ms-btn" data-variant="ghost" onClick={() => { setNameQuery(""); prefs.setType("all"); prefs.setTime("all"); }}>清除筛选</button>
             )}
-            <span className="ms-count">{visible.length} 项{visible.length !== nodes.length ? ` / ${nodes.length}` : ""}</span>
-            <div className="ms-toolbar">
-              <button className="ms-icon-btn" aria-label="表格视图" aria-pressed={prefs.view === "table"} onClick={() => prefs.setView("table")}><List size={15} aria-hidden /></button>
-              <button className="ms-icon-btn" aria-label="网格视图" aria-pressed={prefs.view === "grid"} onClick={() => prefs.setView("grid")}><LayoutGrid size={15} aria-hidden /></button>
+            <span className="ms-count"><b>{visible.length}</b> 项{visible.length !== nodes.length ? ` / ${nodes.length}` : ""}</span>
+            <div className="ms-seg" role="group" aria-label="视图">
+              <button className="ms-icon-btn" aria-label="表格视图" aria-pressed={prefs.view === "table"} title="表格视图" onClick={() => prefs.setView("table")}><List size={15} aria-hidden /></button>
+              <button className="ms-icon-btn" aria-label="网格视图" aria-pressed={prefs.view === "grid"} title="网格视图" onClick={() => prefs.setView("grid")}><LayoutGrid size={15} aria-hidden /></button>
             </div>
           </div>
 
           {listing.isPending && (
-            <div aria-busy="true" style={{ padding: "4px 0" }}>
-              {Array.from({ length: 10 }).map((_, i) => (
+            <div aria-busy="true" style={{ padding: "6px 0" }} role="status" aria-label="加载中">
+              {Array.from({ length: 11 }).map((_, i) => (
                 <div className="ms-skeleton-row" key={i}>
-                  <span className="ms-skeleton" style={{ width: 14, height: 14 }} />
-                  <span className="ms-skeleton" style={{ width: `${180 + ((i * 53) % 220)}px` }} />
-                  <span className="ms-skeleton" style={{ width: 60, marginLeft: "auto" }} />
+                  <span className="ms-skeleton" style={{ width: 22, height: 22, borderRadius: 6 }} />
+                  <span className="ms-skeleton" style={{ width: `${170 + ((i * 53) % 240)}px` }} />
+                  <span className="ms-skeleton" style={{ width: 58, marginLeft: "auto" }} />
+                  <span className="ms-skeleton" style={{ width: 74, marginRight: 8 }} />
                 </div>
               ))}
             </div>
@@ -395,16 +480,16 @@ export default function Explorer({ me }: { me: Me }) {
 
           {listing.isError && (
             <div className="ms-state">
-              <Info size={22} aria-hidden />
+              <span className="ms-state-medal"><Info size={22} aria-hidden /></span>
               <h3>这个文件夹没能打开</h3>
               <p>{listing.error instanceof Error ? listing.error.message : "请检查网络后重试"}</p>
-              <div className="ms-state-actions"><button className="ms-btn" onClick={refresh}>重试</button></div>
+              <div className="ms-state-actions"><button className="ms-btn" data-variant="primary" onClick={refresh}>重试</button></div>
             </div>
           )}
 
           {listing.isSuccess && visible.length === 0 && (
             <div className="ms-state">
-              <FolderOpen size={24} aria-hidden />
+              <span className="ms-state-medal"><FolderOpen size={24} aria-hidden /></span>
               <h3>{nodes.length ? "没有符合筛选条件的项目" : "这个文件夹是空的"}</h3>
               <p>{nodes.length ? "清除筛选可以看到全部内容。" : "把文件拖到这里，或从上传按钮开始。"}</p>
               <div className="ms-state-actions">
@@ -424,22 +509,35 @@ export default function Explorer({ me }: { me: Me }) {
             <div className="ms-table-wrap" onScroll={(e) => setScrollTop((e.target as HTMLElement).scrollTop)}>
               <table className="ms-table">
                 <colgroup>
-                  <col style={{ width: 28 }} /><col style={{ width: 24 }} /><col /><col style={{ width: 104 }} /><col style={{ width: 132 }} /><col style={{ width: 76 }} />
+                  <col style={{ width: 30 }} /><col style={{ width: 30 }} /><col /><col style={{ width: 106 }} /><col style={{ width: 134 }} /><col style={{ width: 74 }} />
                 </colgroup>
                 <thead>
                   <tr>
                     <th className="ms-cell-check">
                       <input
+                        ref={allRef}
                         type="checkbox"
                         aria-label="全选"
-                        checked={visible.length > 0 && selectedNodes.length === visible.length}
-                        onChange={() => (selectedNodes.length === visible.length ? selection.clear() : selection.selectAll())}
+                        checked={allChecked}
+                        onChange={() => (allChecked ? selection.clear() : selection.selectAll())}
                       />
                     </th>
                     <th aria-label="图标" />
-                    <th><button className="ms-th-sort" data-active={prefs.sort.key === "name"} onClick={() => sortBy("name")}>名称<span aria-hidden>{sortMark("name")}</span></button></th>
-                    <th style={{ textAlign: "right" }}><button className="ms-th-sort" data-active={prefs.sort.key === "size"} onClick={() => sortBy("size")}>大小<span aria-hidden>{sortMark("size")}</span></button></th>
-                    <th><button className="ms-th-sort" data-active={prefs.sort.key === "time"} onClick={() => sortBy("time")}>修改时间<span aria-hidden>{sortMark("time")}</span></button></th>
+                    <th aria-sort={ariaSort("name")}>
+                      <button className="ms-th-sort" data-active={prefs.sort.key === "name"} onClick={() => sortBy("name")}>
+                        名称<span aria-hidden style={{ fontSize: 10 }}>{sortMark("name")}</span>
+                      </button>
+                    </th>
+                    <th aria-sort={ariaSort("size")} style={{ textAlign: "right" }}>
+                      <button className="ms-th-sort" data-active={prefs.sort.key === "size"} onClick={() => sortBy("size")}>
+                        大小<span aria-hidden style={{ fontSize: 10 }}>{sortMark("size")}</span>
+                      </button>
+                    </th>
+                    <th aria-sort={ariaSort("time")}>
+                      <button className="ms-th-sort" data-active={prefs.sort.key === "time"} onClick={() => sortBy("time")}>
+                        修改时间<span aria-hidden style={{ fontSize: 10 }}>{sortMark("time")}</span>
+                      </button>
+                    </th>
                     <th aria-label="操作" />
                   </tr>
                 </thead>
@@ -486,13 +584,13 @@ export default function Explorer({ me }: { me: Me }) {
                             onClick={(e) => e.stopPropagation()}
                           />
                         </td>
-                        <td className="ms-cell-icon">{iconFor(node)}</td>
+                        <td className="ms-cell-icon"><IconChip node={node} /></td>
                         <td><span className="ms-cell-name"><span className="ms-name-text" title={node.name}>{node.name}</span></span></td>
                         <td className="ms-cell-size">{node.is_dir ? "—" : formatBytes(node.size)}</td>
-                        <td className="ms-cell-time">{formatDate(node.updated_at)}</td>
+                        <td className="ms-cell-time" title={new Date(node.updated_at).toLocaleString("zh-CN")}>{formatDate(node.updated_at)}</td>
                         <td className="ms-cell-actions">
                           <span className="ms-row-actions">
-                            <button className="ms-icon-btn" aria-label={`更多 ${node.name}`} style={{ width: 22, height: 22 }} onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, node }); }}>
+                            <button className="ms-icon-btn" aria-label={`更多 ${node.name}`} title="更多操作" onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom + 4, node }); }}>
                               <MoreHorizontal size={14} aria-hidden />
                             </button>
                           </span>
@@ -520,7 +618,11 @@ export default function Explorer({ me }: { me: Me }) {
                     data-focus={index === focusIndex}
                     data-drop={dropTarget === node.id}
                     draggable
-                    onDragStart={(e) => e.dataTransfer.setData("application/x-mstor-ids", JSON.stringify([node.id]))}
+                    onDragStart={(e) => {
+                      const ids = selected && selection.selected.size > 1 ? [...selection.selected] : [node.id];
+                      e.dataTransfer.setData("application/x-mstor-ids", JSON.stringify(ids));
+                      e.dataTransfer.effectAllowed = "move";
+                    }}
                     onDragOver={(e) => { if (node.is_dir && e.dataTransfer.types.includes("application/x-mstor-ids")) { e.preventDefault(); setDropTarget(node.id); } }}
                     onDragLeave={() => setDropTarget((cur) => (cur === node.id ? null : cur))}
                     onDrop={(e) => { if (node.is_dir) onDropTo(e, node.id); }}
@@ -530,9 +632,9 @@ export default function Explorer({ me }: { me: Me }) {
                     style={{ textAlign: "left" }}
                   >
                     <span className="ms-tile-thumb">
-                      {!node.is_dir && (node.thumb_key || kindOf(node) === "image") ? (
+                      {!node.is_dir && (node.thumb_key || chipKind(node) === "image") ? (
                         <img src={`/api/files/${node.id}/thumb`} alt="" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} />
-                      ) : iconFor(node, 22)}
+                      ) : <IconChip node={node} size={24} />}
                     </span>
                     <span className="ms-tile-name" title={node.name}>{node.name}</span>
                     <span className="ms-tile-meta">{node.is_dir ? "文件夹" : formatBytes(node.size)}</span>
@@ -541,6 +643,8 @@ export default function Explorer({ me }: { me: Me }) {
               })}
             </div>
           )}
+
+          {osDrag && <div className="ms-drop-veil">松开即可上传到「{currentName}」</div>}
         </main>
 
         {/* 详情栏 */}
@@ -548,23 +652,40 @@ export default function Explorer({ me }: { me: Me }) {
           <aside className="ms-inspector" data-open={inspectorOpen} aria-label="详情">
             <div className="ms-inspect-head">详情<button className="ms-icon-btn ms-inspect-close" aria-label="关闭详情" onClick={() => setInspectorOpen(false)}><X size={13} aria-hidden /></button></div>
             <div className="ms-inspect-body">
-              <div className="ms-inspect-name">{inspected.name}</div>
+              <div className="ms-inspect-file">
+                <IconChip node={inspected} size={16} />
+                <div style={{ minWidth: 0 }}>
+                  <div className="ms-inspect-name">{inspected.name}</div>
+                  <div className="ms-inspect-sub">{inspected.is_dir ? "文件夹" : `${formatBytes(inspected.size)} · ${formatDate(inspected.updated_at)}`}</div>
+                </div>
+              </div>
               {!inspected.is_dir && (
                 <div className="ms-inspect-preview">
-                  {kindOf(inspected) === "image" ? <img src={contentUrl(inspected.id)} alt="" /> : kindOf(inspected) === "video" ? <video src={contentUrl(inspected.id)} controls preload="metadata" /> : <FileIcon size={30} aria-hidden />}
+                  {chipKind(inspected) === "image" ? <img src={contentUrl(inspected.id)} alt="" />
+                    : chipKind(inspected) === "video" ? <video src={contentUrl(inspected.id)} controls preload="metadata" />
+                      : <IconChip node={inspected} size={30} />}
                 </div>
               )}
-              <dl className="ms-meta">
-                <dt>类型</dt><dd>{inspected.is_dir ? "文件夹" : inspected.mime ?? "未知"}</dd>
-                <dt>大小</dt><dd>{inspected.is_dir ? "—" : formatBytes(inspected.size)}</dd>
-                <dt>修改</dt><dd>{new Date(inspected.updated_at).toLocaleString("zh-CN")}</dd>
-                <dt>创建</dt><dd>{new Date(inspected.created_at).toLocaleString("zh-CN")}</dd>
-              </dl>
-              <div className="ms-inspect-actions">
-                {!inspected.is_dir && <button className="ms-btn" onClick={() => download(inspected)}><Download size={13} aria-hidden />下载</button>}
-                <button className="ms-btn" onClick={() => setDialog({ kind: "rename", node: inspected })}><Pencil size={13} aria-hidden />重命名</button>
-                <button className="ms-btn" onClick={() => setDialog({ kind: "move", ids: [inspected.id], label: inspected.name })}><Move size={13} aria-hidden />移动</button>
-                <button className="ms-btn" onClick={() => void createLink(inspected)}><Link2 size={13} aria-hidden />转存</button>
+              <div className="ms-inspect-section">
+                <h4>信息</h4>
+                <dl className="ms-meta">
+                  <dt>类型</dt><dd>{inspected.is_dir ? "文件夹" : inspected.mime ?? "未知"}</dd>
+                  <dt>大小</dt><dd>{inspected.is_dir ? "—" : formatBytes(inspected.size)}</dd>
+                  <dt>位置</dt><dd title={dirPath}>{dirPath}</dd>
+                  <dt>修改</dt><dd>{new Date(inspected.updated_at).toLocaleString("zh-CN")}</dd>
+                  <dt>创建</dt><dd>{new Date(inspected.created_at).toLocaleString("zh-CN")}</dd>
+                </dl>
+              </div>
+              <div className="ms-inspect-section">
+                <h4>操作</h4>
+                <div className="ms-inspect-actions">
+                  {!inspected.is_dir && <button className="ms-btn" data-variant="primary" onClick={() => setDialog({ kind: "preview", node: inspected })}><ExternalLink size={13} aria-hidden />预览</button>}
+                  {!inspected.is_dir && <button className="ms-btn" onClick={() => download(inspected)}><Download size={13} aria-hidden />下载</button>}
+                  <button className="ms-btn" onClick={() => setDialog({ kind: "rename", node: inspected })}><Pencil size={13} aria-hidden />重命名</button>
+                  <button className="ms-btn" onClick={() => setDialog({ kind: "move", ids: [inspected.id], label: inspected.name })}><Move size={13} aria-hidden />移动</button>
+                  <button className="ms-btn" onClick={() => void createLink(inspected)}><Link2 size={13} aria-hidden />转存</button>
+                  <button className="ms-btn" onClick={() => copy(nodePath(inspected.name), "路径")}>复制路径</button>
+                </div>
               </div>
             </div>
           </aside>
@@ -573,24 +694,33 @@ export default function Explorer({ me }: { me: Me }) {
 
       {/* 状态栏 */}
       <div className="ms-statusbar">
-        <span className="ms-num">{nodes.filter((n) => n.is_dir).length} 个文件夹</span>
-        <span aria-hidden>·</span>
-        <span className="ms-num">{nodes.filter((n) => !n.is_dir).length} 个文件</span>
-        {selection.selected.size > 0 && (<><span aria-hidden>·</span><span>已选 <span className="ms-num">{selection.selected.size}</span> 项</span></>)}
-        {activeUploads.length > 0 && (<><span aria-hidden>·</span><span>上传中 <span className="ms-num">{activeUploads.length}</span></span></>)}
+        <span className="ms-status-files">
+          <span className="ms-num">{nodes.filter((n) => n.is_dir).length} 个文件夹</span>
+          <span className="ms-sep" aria-hidden />
+          <span className="ms-num">{nodes.filter((n) => !n.is_dir).length} 个文件</span>
+        </span>
+        {selection.selected.size > 0 && (<><span className="ms-sep ms-status-files" aria-hidden /><span className="ms-status-selection">已选 <span className="ms-num">{selection.selected.size}</span> 项</span></>)}
+        {activeUploads.length > 0 && (<><span className="ms-sep ms-status-files" aria-hidden /><span>上传中 <span className="ms-num">{activeUploads.length}</span></span></>)}
+        <span className="ms-status-mobile">共 <span className="ms-num">{visible.length}</span> 项</span>
         <span className="ms-status-spacer" />
-        <span>{me.workspace?.name ?? "我的空间"}</span>
-        <span aria-hidden>·</span>
-        <span className="ms-num">{formatBytes(me.usedBytes)} / {formatBytes(me.quotaBytes)}</span>
-        <span aria-hidden>·</span>
-        <span className="ms-num">{listing.data ? formatBytes(visible.reduce((sum, n) => sum + (n.size ?? 0), 0)) : "—"}</span>
+        <span className="ms-status-workspace">{me.workspace?.name ?? "我的空间"}</span>
+        <span className="ms-sep ms-status-workspace" aria-hidden />
+        <span className="ms-quota" title={`${formatBytes(me.usedBytes)} / ${formatBytes(me.quotaBytes)}`}>
+          <span className="ms-quota-bar" data-warn={quotaPct >= 80 && quotaPct < 95} data-danger={quotaPct >= 95}>
+            <i style={{ width: `${quotaPct}%` }} />
+          </span>
+          <span className="ms-num ms-quota-text">{formatBytes(me.usedBytes)} / {formatBytes(me.quotaBytes)}</span>
+        </span>
+        <span className="ms-sep ms-status-total" aria-hidden />
+        <span className="ms-num ms-status-total" title="当前筛选结果的总大小">{listing.data ? formatBytes(visible.reduce((sum, n) => sum + (n.size ?? 0), 0)) : "—"}</span>
       </div>
 
       {/* 批量条 */}
       {selection.selected.size > 0 && (
         <div className="ms-bulk" role="toolbar" aria-label="批量操作">
-          <span className="ms-bulk-count">已选 {selection.selected.size} 项</span>
-          <button className="ms-btn" onClick={() => selection.clear()}>取消</button>
+          <span className="ms-bulk-count">已选 <b>{selection.selected.size}</b> 项</span>
+          <span className="ms-sep" aria-hidden />
+          <button className="ms-btn" onClick={() => selection.clear()}>取消选择</button>
           <button className="ms-btn" onClick={() => idsForAction().forEach((id) => download(nodes.find((n) => n.id === id)!))}>下载</button>
           <button className="ms-btn" onClick={() => setDialog({ kind: "move", ids: [...selection.selected], label: `${selection.selected.size} 个对象` })}><Move size={13} aria-hidden />移动</button>
           <button className="ms-btn" data-variant="danger" onClick={() => setDialog({ kind: "delete", ids: [...selection.selected], label: `${selection.selected.size} 个对象` })}><Trash2 size={13} aria-hidden />删除</button>
@@ -599,14 +729,29 @@ export default function Explorer({ me }: { me: Me }) {
 
       {/* 上传托盘 */}
       {activeUploads.length > 0 && (
-        <div className="ms-upload">
-          <div className="ms-upload-head"><Upload size={13} aria-hidden />上传队列<span style={{ marginLeft: "auto" }} className="ms-num">{activeUploads.length}</span></div>
+        <div className="ms-upload" role="status" aria-label="上传队列">
+          <div className="ms-upload-head">
+            <Upload size={13} aria-hidden />上传队列
+            <span className="ms-upload-summary">
+              {failedCount > 0 ? `${failedCount} 个失败` : "进行中"} · {activeUploads.length}
+            </span>
+          </div>
           <div className="ms-upload-list">
-            {activeUploads.slice(0, 5).map((item) => (
+            {activeUploads.slice(0, 6).map((item) => (
               <div className="ms-upload-item" key={item.key}>
                 <span className="ms-upload-name" title={item.name}>{item.name}</span>
-                <span className="ms-upload-pct">{item.status === "error" ? "失败" : `${Math.round(item.progress)}%`}</span>
-                <button className="ms-icon-btn" style={{ width: 20, height: 20 }} aria-label={`取消 ${item.name}`} onClick={() => uploadActions.cancel(item.key)}><X size={12} aria-hidden /></button>
+                <span className="ms-upload-pct" data-error={item.status === "error"}>
+                  {item.status === "error" ? "失败" : `${Math.round(item.progress)}%`}
+                </span>
+                {item.status === "error" ? (
+                  <button className="ms-icon-btn" style={{ width: 20, height: 20 }} aria-label={`重试 ${item.name}`} title="重试" onClick={() => uploadActions.retry(item.key)}>
+                    <RotateCw size={12} aria-hidden />
+                  </button>
+                ) : (
+                  <button className="ms-icon-btn" style={{ width: 20, height: 20 }} aria-label={`取消 ${item.name}`} title="取消" onClick={() => uploadActions.cancel(item.key)}>
+                    <X size={12} aria-hidden />
+                  </button>
+                )}
                 <span className="ms-upload-bar"><i style={{ width: `${item.status === "error" ? 100 : item.progress}%`, background: item.status === "error" ? "var(--ms-danger)" : undefined }} /></span>
               </div>
             ))}
@@ -627,29 +772,47 @@ export default function Explorer({ me }: { me: Me }) {
           onRename={() => menu.node && setDialog({ kind: "rename", node: menu.node })}
           onMove={() => setDialog({ kind: "move", ids: idsForAction(), label: selection.selected.size > 1 ? `${selection.selected.size} 个对象` : menu.node?.name ?? "对象" })}
           onLink={() => menu.node && void createLink(menu.node)}
+          onCopyName={() => menu.node && copy(menu.node.name, "文件名")}
+          onCopyPath={() => menu.node && copy(nodePath(menu.node.name), "路径")}
           onDelete={() => setDialog({ kind: "delete", ids: idsForAction(), label: selection.selected.size > 1 ? `${selection.selected.size} 个对象` : menu.node?.name ?? "对象" })}
           onClose={() => setMenu(null)}
         />
       )}
 
       {notice && (
-        <div className="ms-menu" style={{ left: 16, bottom: 40, top: "auto", minWidth: 0, maxWidth: 420 }}>
-          <span style={{ color: notice.tone === "error" ? "var(--ms-danger)" : "var(--ms-ink)", padding: "2px 6px" }}>{notice.text}</span>
+        <div className="ms-menu" role="status" style={{ left: 16, bottom: 42, top: "auto", minWidth: 0, maxWidth: 460 }}>
+          <span style={{ color: notice.tone === "error" ? "var(--ms-danger)" : "var(--ms-ink)", padding: "3px 8px", display: "block" }}>{notice.text}</span>
         </div>
       )}
 
       {/* 对话框 */}
       {dialog?.kind === "new" && (
-        <PromptDialog title="新建文件夹" label="名称" initial="" confirmText="创建" onCancel={() => setDialog(null)} onConfirm={async (name) => {
-          try { await createDir({ parentId: nav.current, name }); invalidateFiles(); show(`已创建「${name}」`); setDialog(null); }
-          catch (e) { show(e instanceof Error ? e.message : "创建失败", "error"); }
-        }} />
+        <PromptDialog
+          title="新建文件夹"
+          description={`将创建在「${currentName}」中`}
+          label="名称"
+          initial=""
+          confirmText="创建"
+          onCancel={() => setDialog(null)}
+          onConfirm={async (name) => {
+            try { await createDir({ parentId: nav.current, name }); invalidateFiles(); show(`已创建「${name}」`); setDialog(null); }
+            catch (e) { show(e instanceof Error ? e.message : "创建失败", "error"); }
+          }}
+        />
       )}
       {dialog?.kind === "rename" && (
-        <PromptDialog title={`重命名「${dialog.node.name}」`} label="新名称" initial={dialog.node.name} confirmText="保存" onCancel={() => setDialog(null)} onConfirm={async (name) => {
-          try { await renameNode(dialog.node.id, name); invalidateFiles(); show("已重命名"); setDialog(null); }
-          catch (e) { show(e instanceof Error ? e.message : "重命名失败", "error"); }
-        }} />
+        <PromptDialog
+          title="重命名"
+          description={dialog.node.name}
+          label="新名称"
+          initial={dialog.node.name}
+          confirmText="保存"
+          onCancel={() => setDialog(null)}
+          onConfirm={async (name) => {
+            try { await renameNode(dialog.node.id, name); invalidateFiles(); show("已重命名"); setDialog(null); }
+            catch (e) { show(e instanceof Error ? e.message : "重命名失败", "error"); }
+          }}
+        />
       )}
       {dialog?.kind === "move" && (
         <MoveDialog
@@ -681,17 +844,28 @@ export default function Explorer({ me }: { me: Me }) {
           }}
         />
       )}
-      {dialog?.kind === "preview" && <PreviewOverlay node={dialog.node} onClose={() => setDialog(null)} onDownload={download} />}
+      {dialog?.kind === "preview" && (
+        <PreviewOverlay
+          node={dialog.node}
+          siblings={previewSiblings}
+          onClose={() => setDialog(null)}
+          onDownload={download}
+        />
+      )}
       {dialog?.kind === "link" && (
         <Modal onClose={() => setDialog(null)}>
-          <h2>「{dialog.name}」的转存链接</h2>
-          <p>任何拿到链接的人登录后都能复制一份到自己的空间。可随时在「转存」里撤销。</p>
-          <div style={{ display: "flex", gap: 6 }}>
-            <input className="ms-dialog-input" style={{ flex: 1 }} readOnly value={dialog.url} onFocus={(e) => e.target.select()} aria-label="转存链接" />
-            <button className="ms-btn" onClick={() => { void navigator.clipboard.writeText(dialog.url).then(() => show("链接已复制")); }}>复制</button>
+          <div className="ms-dialog-head">
+            <h2>转存链接</h2>
+            <p>「{dialog.name}」的链接：任何拿到它的人登录后都能复制一份到自己的空间。可随时在「转存」里撤销。</p>
           </div>
-          <div className="ms-dialog-actions">
-            <button className="ms-btn" data-variant="primary" onClick={() => setDialog(null)}>完成</button>
+          <div className="ms-dialog-body">
+            <div style={{ display: "flex", gap: 6 }}>
+              <input className="ms-dialog-input" style={{ flex: 1 }} readOnly value={dialog.url} onFocus={(e) => e.target.select()} aria-label="转存链接" />
+              <button className="ms-btn" data-variant="primary" onClick={() => copy(dialog.url, "链接")}>复制</button>
+            </div>
+          </div>
+          <div className="ms-dialog-foot">
+            <button className="ms-btn" onClick={() => setDialog(null)}>完成</button>
           </div>
         </Modal>
       )}
@@ -713,36 +887,41 @@ function TreeRow({ row, active, expanded, drop, onToggle, onOpen, onDragOver, on
   onToggle: () => void; onOpen: () => void;
   onDragOver: (e: React.DragEvent) => void; onDragLeave: () => void; onDrop: (e: React.DragEvent) => void;
 }) {
+  const hasChildren = row.children.length > 0;
   return (
     <div
+      className="ms-tree-guide"
+      style={{ ["--guide" as string]: `${6 + row.depth * 12 + 7}px` }}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
       data-drop={drop}
-      style={{ display: "flex", alignItems: "center" }}
     >
-      <button
-        className="ms-tree-caret"
-        aria-label={expanded ? "折叠" : "展开"}
-        aria-expanded={expanded}
-        onClick={(e) => { e.stopPropagation(); onToggle(); }}
-        style={{ marginLeft: row.depth * 12, width: 16, height: 24 }}
-      >
-        {row.children.length ? (expanded ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />) : null}
-      </button>
-      <button className="ms-tree-row" aria-current={active} onClick={onOpen} style={{ paddingLeft: 2 }} title={row.name}>
-        <Folder size={13} aria-hidden />
-        <span className="ms-tree-name" style={{ marginLeft: 4 }}>{row.name}</span>
-      </button>
+      <div style={{ display: "flex", alignItems: "center", marginLeft: row.depth * 12 }}>
+        <button
+          className="ms-tree-caret"
+          aria-label={hasChildren ? (expanded ? "折叠" : "展开") : undefined}
+          aria-expanded={hasChildren ? expanded : undefined}
+          tabIndex={hasChildren ? 0 : -1}
+          onClick={(e) => { e.stopPropagation(); if (hasChildren) onToggle(); }}
+        >
+          {hasChildren ? <ChevronRight size={12} aria-hidden /> : null}
+        </button>
+        <button className="ms-tree-row" data-active={active} aria-current={active} onClick={onOpen} title={row.name} style={{ paddingLeft: 3 }}>
+          <Folder size={13} aria-hidden />
+          <span className="ms-tree-name" style={{ marginLeft: 4 }}>{row.name}</span>
+        </button>
+      </div>
     </div>
   );
 }
 
 /* —— 右键菜单 —— */
-function ContextMenu({ x, y, node, selectedCount, onOpen, onPreview, onDownload, onRename, onMove, onLink, onDelete, onClose }: {
+function ContextMenu({ x, y, node, selectedCount, onOpen, onPreview, onDownload, onRename, onMove, onLink, onCopyName, onCopyPath, onDelete, onClose }: {
   x: number; y: number; node?: Node; selectedCount: number;
   onOpen: () => void; onPreview: () => void; onDownload: () => void; onRename: () => void;
-  onMove: () => void; onLink: () => void; onDelete: () => void; onClose: () => void;
+  onMove: () => void; onLink: () => void; onCopyName: () => void; onCopyPath: () => void;
+  onDelete: () => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ x, y });
@@ -761,15 +940,20 @@ function ContextMenu({ x, y, node, selectedCount, onOpen, onPreview, onDownload,
   const item = (label: string, icon: React.ReactNode, action: () => void, danger = false) => (
     <button data-danger={danger} onClick={() => { onClose(); action(); }}>{icon}{label}</button>
   );
+  const single = selectedCount <= 1;
   return (
     <div className="ms-menu" ref={ref} style={{ left: pos.x, top: pos.y }} role="menu">
-      {node && selectedCount <= 1 && item("打开", <FolderOpen size={14} aria-hidden />, onOpen)}
-      {node && !node.is_dir && selectedCount <= 1 && item("预览", <Info size={14} aria-hidden />, onPreview)}
-      {node && !node.is_dir && selectedCount <= 1 && item("下载", <Download size={14} aria-hidden />, onDownload)}
-      {node && selectedCount <= 1 && <div className="ms-menu-sep" />}
-      {node && selectedCount <= 1 && item("重命名", <Pencil size={14} aria-hidden />, onRename)}
+      {node && single && <div className="ms-menu-label">{node.is_dir ? "文件夹" : "文件"}{node.is_dir ? "" : ` · ${formatBytes(node.size)}`}</div>}
+      {node && single && item("打开", <FolderOpen size={14} aria-hidden />, onOpen)}
+      {node && single && !node.is_dir && item("预览", <Info size={14} aria-hidden />, onPreview)}
+      {node && single && !node.is_dir && item("下载", <Download size={14} aria-hidden />, onDownload)}
+      {node && single && <div className="ms-menu-sep" />}
+      {node && single && item("重命名", <Pencil size={14} aria-hidden />, onRename)}
       {item("移动到…", <Move size={14} aria-hidden />, onMove)}
-      {node && selectedCount <= 1 && item("创建转存链接", <Link2 size={14} aria-hidden />, onLink)}
+      {node && single && item("创建转存链接", <Link2 size={14} aria-hidden />, onLink)}
+      {node && single && <div className="ms-menu-sep" />}
+      {node && single && item("复制文件名", <FileText size={14} aria-hidden />, onCopyName)}
+      {node && single && item("复制路径", <FileText size={14} aria-hidden />, onCopyPath)}
       <div className="ms-menu-sep" />
       {item("删除", <Trash2 size={14} aria-hidden />, onDelete, true)}
     </div>
@@ -790,8 +974,8 @@ function Modal({ children, onClose, width }: { children: React.ReactNode; onClos
   );
 }
 
-function PromptDialog({ title, label, initial, confirmText, onCancel, onConfirm }: {
-  title: string; label: string; initial: string; confirmText: string;
+function PromptDialog({ title, description, label, initial, confirmText, onCancel, onConfirm }: {
+  title: string; description?: string; label: string; initial: string; confirmText: string;
   onCancel: () => void; onConfirm: (value: string) => void | Promise<void>;
 }) {
   const [value, setValue] = useState(initial);
@@ -806,12 +990,17 @@ function PromptDialog({ title, label, initial, confirmText, onCancel, onConfirm 
   };
   return (
     <Modal onClose={onCancel}>
-      <h2>{title}</h2>
-      <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-        <span style={{ color: "var(--ms-ink-3)", fontSize: 11 }}>{label}</span>
-        <input ref={ref} className="ms-dialog-input" value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void submit(); }} />
-      </label>
-      <div className="ms-dialog-actions">
+      <div className="ms-dialog-head">
+        <h2>{title}</h2>
+        {description && <p>{description}</p>}
+      </div>
+      <div className="ms-dialog-body">
+        <label style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+          <span className="ms-field-label">{label}</span>
+          <input ref={ref} className="ms-dialog-input" value={value} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void submit(); }} />
+        </label>
+      </div>
+      <div className="ms-dialog-foot">
         <button className="ms-btn" onClick={onCancel}>取消</button>
         <button className="ms-btn" data-variant="primary" disabled={busy || !value.trim()} onClick={() => void submit()}>{confirmText}</button>
       </div>
@@ -826,9 +1015,11 @@ function ConfirmDialog({ title, description, confirmText, danger, onCancel, onCo
   const [busy, setBusy] = useState(false);
   return (
     <Modal onClose={onCancel}>
-      <h2>{title}</h2>
-      <p>{description}</p>
-      <div className="ms-dialog-actions">
+      <div className="ms-dialog-head">
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+      <div className="ms-dialog-foot">
         <button className="ms-btn" onClick={onCancel}>取消</button>
         <button className="ms-btn" data-variant={danger ? "danger" : "primary"} disabled={busy} onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); } }}>{confirmText}</button>
       </div>
@@ -849,18 +1040,23 @@ function MoveDialog({ tree, title, current, onCancel, onConfirm }: {
   const [busy, setBusy] = useState(false);
   return (
     <Modal onClose={onCancel}>
-      <h2>{title}</h2>
-      <div className="ms-dialog-list" role="listbox" aria-label="目标文件夹">
-        <button role="option" aria-selected={target === ""} onClick={() => setTarget("")} data-active={target === ""}>
-          <Folder size={13} aria-hidden />全部文件（根目录）
-        </button>
-        {rows.map((r) => (
-          <button key={r.id} role="option" aria-selected={target === r.id} onClick={() => setTarget(r.id)} style={{ paddingLeft: 6 + r.depth * 12 }} disabled={r.id === current}>
-            <Folder size={13} aria-hidden />{r.name}
-          </button>
-        ))}
+      <div className="ms-dialog-head">
+        <h2>{title}</h2>
+        <p>选择一个目标文件夹；目标不能在源目录自身或其子目录中。</p>
       </div>
-      <div className="ms-dialog-actions">
+      <div className="ms-dialog-body">
+        <div className="ms-dialog-list" role="listbox" aria-label="目标文件夹">
+          <button role="option" aria-selected={target === ""} onClick={() => setTarget("")}>
+            <Folder size={13} aria-hidden />全部文件（根目录）
+          </button>
+          {rows.map((r) => (
+            <button key={r.id} role="option" aria-selected={target === r.id} onClick={() => setTarget(r.id)} style={{ paddingLeft: 8 + r.depth * 12 }} disabled={r.id === current}>
+              <Folder size={13} aria-hidden />{r.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ms-dialog-foot">
         <button className="ms-btn" onClick={onCancel}>取消</button>
         <button className="ms-btn" data-variant="primary" disabled={busy} onClick={async () => { setBusy(true); try { await onConfirm(target); } finally { setBusy(false); } }}>移动</button>
       </div>
@@ -868,23 +1064,85 @@ function MoveDialog({ tree, title, current, onCancel, onConfirm }: {
   );
 }
 
-function PreviewOverlay({ node, onClose, onDownload }: { node: Node; onClose: () => void; onDownload: (n: Node) => void }) {
-  const kind = kindOf(node);
+/* —— 预览（支持上一项 / 下一项） —— */
+function PreviewOverlay({ node, siblings, onClose, onDownload }: {
+  node: Node; siblings: Node[]; onClose: () => void; onDownload: (n: Node) => void;
+}) {
+  const list = useMemo(() => {
+    const base = siblings.filter((n) => !n.is_dir);
+    return base.some((n) => n.id === node.id) ? base : [node, ...base];
+  }, [siblings, node]);
+  const [index, setIndex] = useState(() => Math.max(0, list.findIndex((n) => n.id === node.id)));
+  const [broken, setBroken] = useState(false);
+  const multi = list.length > 1;
+  const current = list[index] ?? node;
+
+  const step = useCallback(
+    (delta: number) => {
+      if (!multi) return;
+      setIndex((i) => (i + delta + list.length) % list.length);
+    },
+    [list.length, multi],
+  );
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { onClose(); return; }
+      if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+      if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose, step]);
+
+  useEffect(() => { setBroken(false); }, [current.id]);
+
+  const kind = chipKind(current);
   return (
     <div className="ms-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="ms-preview">
+      <div className="ms-preview" role="dialog" aria-label={`预览 ${current.name}`} aria-modal="true">
         <div className="ms-preview-head">
-          {iconFor(node, 14)}
-          <span className="ms-preview-name">{node.name}</span>
-          <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-            <button className="ms-btn" data-variant="ghost" onClick={() => onDownload(node)}><Download size={13} aria-hidden />下载</button>
-            <button className="ms-icon-btn" aria-label="关闭预览" onClick={onClose}><X size={15} aria-hidden /></button>
+          <IconChip node={current} size={14} />
+          <span className="ms-preview-name" title={current.name}>{current.name}</span>
+          <span className="ms-preview-meta">{formatBytes(current.size)} · {new Date(current.updated_at).toLocaleDateString("zh-CN")}</span>
+          {multi && <span className="ms-preview-count">{index + 1} / {list.length}</span>}
+          <span style={{ marginLeft: "auto", display: "flex", gap: 6, alignItems: "center" }}>
+            <button className="ms-btn" data-variant="ghost" onClick={() => onDownload(current)} title="下载"><Download size={13} aria-hidden />下载</button>
+            <a className="ms-btn" data-variant="ghost" href={contentUrl(current.id)} target="_blank" rel="noreferrer" title="在新标签页打开">
+              <ExternalLink size={13} aria-hidden />新标签打开
+            </a>
+            <button className="ms-icon-btn" aria-label="关闭预览" title="关闭（Esc）" onClick={onClose}><X size={15} aria-hidden /></button>
           </span>
         </div>
         <div className="ms-preview-body">
-          {kind === "image" ? <img src={contentUrl(node.id)} alt={node.name} />
-            : kind === "video" ? <video src={contentUrl(node.id)} controls autoPlay />
-              : <iframe src={contentUrl(node.id)} title={node.name} />}
+          {multi && (
+            <button className="ms-preview-nav" data-dir="prev" aria-label="上一项" title="上一项（←）" onClick={() => step(-1)}><ChevronLeft size={22} aria-hidden /></button>
+          )}
+          {broken ? (
+            <div className="ms-state">
+              <span className="ms-state-medal"><FileIcon size={22} aria-hidden /></span>
+              <h3>无法内嵌预览</h3>
+              <p>这种格式可能被浏览器阻止内嵌显示，可以直接下载或在新标签页打开。</p>
+              <div className="ms-state-actions">
+                <button className="ms-btn" data-variant="primary" onClick={() => onDownload(current)}>下载</button>
+                <a className="ms-btn" href={contentUrl(current.id)} target="_blank" rel="noreferrer">新标签打开</a>
+              </div>
+            </div>
+          ) : kind === "image" ? (
+            <img src={contentUrl(current.id)} alt={current.name} onError={() => setBroken(true)} />
+          ) : kind === "video" ? (
+            <video key={current.id} src={contentUrl(current.id)} controls autoPlay onError={() => setBroken(true)} />
+          ) : (
+            <iframe key={current.id} src={contentUrl(current.id)} title={current.name} onError={() => setBroken(true)} />
+          )}
+          {multi && (
+            <button className="ms-preview-nav" data-dir="next" aria-label="下一项" title="下一项（→）" onClick={() => step(1)}><ChevronRight size={22} aria-hidden /></button>
+          )}
+        </div>
+        <div className="ms-preview-foot">
+          <span className="ms-kbd">←</span><span className="ms-kbd">→</span>
+          <span>{multi ? "切换上一项 / 下一项" : "仅此一项"}</span>
+          <span style={{ marginLeft: "auto" }}><span className="ms-kbd">Esc</span> 关闭</span>
         </div>
       </div>
     </div>
@@ -922,7 +1180,7 @@ function SearchPalette({ currentDir, onClose, onOpenDir, onPreview }: {
             ref={inputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="搜索文件名…（回车打开）"
+            placeholder="搜索文件名…"
             aria-label="搜索文件名"
             onKeyDown={(e) => {
               if (e.key === "Escape") onClose();
@@ -939,12 +1197,17 @@ function SearchPalette({ currentDir, onClose, onOpenDir, onPreview }: {
           {debounced.length > 0 && result.isSuccess && items.length === 0 && <div className="ms-palette-empty">没有找到「{debounced}」</div>}
           {items.map((node, i) => (
             <button key={node.id} className="ms-palette-item" data-active={i === active} onClick={() => pick(node)} onMouseEnter={() => setActive(i)}>
-              {iconFor(node)}
+              <IconChip node={node} />
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{node.name}</span>
               <span className="ms-palette-path">{result.data?.paths?.[node.id] ?? ""}</span>
             </button>
           ))}
-          {items.length > 0 && <div style={{ padding: "6px 8px", color: "var(--ms-ink-3)", fontSize: 11 }}>共 {items.length} 条；结果来自服务端文件名索引</div>}
+        </div>
+        <div className="ms-palette-hint">
+          <span><span className="ms-kbd">↑</span> <span className="ms-kbd">↓</span> 选择</span>
+          <span><span className="ms-kbd">Enter</span> 打开</span>
+          <span><span className="ms-kbd">Esc</span> 关闭</span>
+          <span style={{ marginLeft: "auto" }}>{items.length > 0 ? `共 ${items.length} 条` : "服务端文件名索引"}</span>
         </div>
       </div>
     </div>

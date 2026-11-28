@@ -5,9 +5,16 @@ import type { Me, Node } from "../api/types";
 import { renderWithProviders } from "../test/utils";
 import Explorer from "./Explorer";
 
+const uploads = vi.hoisted(() => ({
+  state: { items: [] as { key: number; name: string; progress: number; status: "pending" | "uploading" | "error" | "done" | "cancelled" }[] },
+  retry: vi.fn(),
+  cancel: vi.fn(),
+  add: vi.fn(),
+}));
+
 vi.mock("../hooks/UploadQueueProvider", () => ({
-  useUploadQueueState: () => ({ items: [] }),
-  useUploadQueueActions: () => ({ add: vi.fn(), retry: vi.fn(), cancel: vi.fn(), purge: vi.fn(), restoreFiles: vi.fn() }),
+  useUploadQueueState: () => uploads.state,
+  useUploadQueueActions: () => ({ add: uploads.add, retry: uploads.retry, cancel: uploads.cancel, purge: vi.fn(), restoreFiles: vi.fn() }),
 }));
 
 vi.mock("../api/nodes", async (importOriginal) => ({
@@ -74,6 +81,7 @@ beforeEach(() => {
   // 浏览器历史/URL 在 jsdom 中跨用例共享：重置，避免上一个用例的 ?dir= 泄漏
   window.history.replaceState(null, "", "/");
   vi.clearAllMocks();
+  uploads.state.items = [];
   vi.mocked(listFiles).mockResolvedValue({ nodes: FILES, breadcrumb: [], rootId: "root" });
   vi.mocked(listDirTree).mockResolvedValue({
     dirs: [
@@ -136,7 +144,7 @@ test("勾选进入批量状态，删除走确认对话框", async () => {
   const { user } = renderExplorer();
   await screen.findByText("a.txt");
   await user.click(screen.getByLabelText("选择 a.txt"));
-  expect(screen.getByText(/已选 1 项/)).toBeInTheDocument();
+  expect(screen.getByText((_, el) => el?.className === "ms-bulk-count")).toHaveTextContent("已选 1 项");
   await user.click(screen.getByRole("button", { name: /删除/ }));
   await user.click(getDialog().getByRole("button", { name: "删除" }));
   await waitFor(() => expect(deleteNode).toHaveBeenCalledWith("f1"));
@@ -203,6 +211,31 @@ test("网格视图切换后渲染卡片，并可切回表格", async () => {
   expect(document.querySelectorAll(".ms-tile").length).toBe(3);
   await user.click(screen.getByRole("button", { name: "表格视图" }));
   expect(document.querySelectorAll("tbody tr[data-index]").length).toBe(3);
+});
+
+test("预览内可切换上一项/下一项并更新计数器", async () => {
+  const { user } = renderExplorer();
+  await screen.findByText("a.txt");
+  await user.dblClick(inTable().getByText("a.txt"));
+  const first = await screen.findByRole("dialog", { name: "预览 a.txt" });
+  expect(within(first).getByText("1 / 2")).toBeInTheDocument();
+
+  await user.keyboard("{ArrowRight}");
+  const second = await screen.findByRole("dialog", { name: "预览 b.txt" });
+  expect(within(second).getByText("2 / 2")).toBeInTheDocument();
+
+  // 末尾再下一项回到开头（循环切换）
+  await user.click(screen.getByRole("button", { name: "下一项" }));
+  expect(await screen.findByRole("dialog", { name: "预览 a.txt" })).toBeInTheDocument();
+  expect(within(screen.getByRole("dialog")).getByText("1 / 2")).toBeInTheDocument();
+});
+
+test("上传失败项提供重试入口", async () => {
+  uploads.state.items = [{ key: 7, name: "big.bin", progress: 0, status: "error" }];
+  const { user } = renderExplorer();
+  await screen.findByText("a.txt");
+  await user.click(screen.getByRole("button", { name: "重试 big.bin" }));
+  expect(uploads.retry).toHaveBeenCalledWith(7);
 });
 
 test("命令面板用服务端搜索并展示路径", async () => {
