@@ -96,9 +96,9 @@ const apiResponse = (url) => {
     return {
       unread: 2,
       items: [
-        { id: "n1", workspace_id: "w1", user_id: "u1", kind: "share", title: "收到分享：家庭照片", body: null, link: "/shares", read_at: null, created_at: NOW - 60000 },
+        { id: "n1", workspace_id: "w1", user_id: "u1", kind: "transfer", title: "收到转存：资料", body: null, link: "/transfers", read_at: null, created_at: NOW - 60000 },
         { id: "n2", workspace_id: "w1", user_id: "u1", kind: "quota", title: "存储用量已超过 50%", body: null, link: null, read_at: null, created_at: NOW - 3600000 },
-        { id: "n3", workspace_id: "w1", user_id: "u1", kind: "share", title: "分享链接已过期", body: null, link: "/shares", read_at: NOW - 7200000, created_at: NOW - 86400000 },
+        { id: "n3", workspace_id: "w1", user_id: "u1", kind: "transfer", title: "转存链接已失效", body: null, link: "/transfers", read_at: NOW - 7200000, created_at: NOW - 86400000 },
       ],
     };
   }

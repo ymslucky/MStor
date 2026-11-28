@@ -10,9 +10,9 @@ export function makeQueryClient(): QueryClient {
   // QueryCache 的第二参是 Query（含 meta）；MutationCache 的第二参是 variables。
   // 用 unknown 接收后按结构读取 meta，避免为两套签名写两份重复逻辑。
   const onError = (e: unknown, context?: unknown) => {
-    // 仅业务接口的 401 才触发 Access 重登；/api/s/* 的 401 是分享提取码错误，
-    // 公开分享页没有会话可言，不能把已登录用户送去 /auth/renew
-    if (e instanceof ApiError && e.status === 401 && !e.path?.startsWith("/api/s/")) {
+    // 仅业务接口的 401 才触发 Access 重登；/api/t/* 的 401 属于转存链接，
+    // 转存页与协议端点没有会话可言，不能把已登录用户送去 /auth/renew
+    if (e instanceof ApiError && e.status === 401 && !e.path?.startsWith("/api/t/")) {
       handleSessionExpired();
       return;
     }

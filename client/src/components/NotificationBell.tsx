@@ -148,7 +148,7 @@ export function NotificationBell({ initialUnread = 0 }: { initialUnread?: number
           ) : items.length === 0 ? (
             <div className="px-3 py-6 text-center">
               <p className="text-sm text-ink-2">暂无通知</p>
-              <p className="mt-1 text-2xs text-ink-3">有人分享文件、配额告警时会出现在这里</p>
+              <p className="mt-1 text-2xs text-ink-3">有人转存文件、配额告警时会出现在这里</p>
             </div>
           ) : (
             <ul className="max-h-80 overflow-auto">

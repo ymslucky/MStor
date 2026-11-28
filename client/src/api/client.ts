@@ -94,7 +94,7 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
     headers,
     body: rest.json !== undefined ? JSON.stringify(rest.json) : (rest.body as BodyInit | null | undefined),
   });
-  if (res.status === 401 && !path.startsWith("/api/s/")) {
+  if (res.status === 401 && !path.startsWith("/api/t/")) {
     const err = new ApiError(401, "UNAUTHORIZED", "请先登录");
     err.path = path;
     throw err;

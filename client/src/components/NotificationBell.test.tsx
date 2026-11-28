@@ -23,7 +23,7 @@ const today = (() => {
 const ITEMS = {
   unread: 2,
   items: [
-    { id: "n1", workspace_id: "w1", user_id: "u1", kind: "share", title: "收到分享：相册", body: null, link: "/shares", read_at: null, created_at: today },
+    { id: "n1", workspace_id: "w1", user_id: "u1", kind: "transfer", title: "收到转存：相册", body: null, link: "/transfers", read_at: null, created_at: today },
     { id: "n2", workspace_id: "w1", user_id: "u1", kind: "share", title: "已读通知", body: null, link: null, read_at: today, created_at: today - 1000 },
     { id: "n3", workspace_id: "w1", user_id: "u1", kind: "quota", title: "配额告警", body: null, link: "/trash", read_at: null, created_at: today - 2 * DAY },
     { id: "n4", workspace_id: "w1", user_id: "u1", kind: "quota", title: "旧告警（已读）", body: null, link: null, read_at: today - 2 * DAY, created_at: today - 3 * DAY },
@@ -62,7 +62,7 @@ test("未读优先 + 今天/更早分组 + 未读 Pill，全部已读调用接�
   // 未读数用 Pill 显示
   expect(screen.getByText("未读 2")).toBeInTheDocument();
   // 同一分组内未读排在已读之前
-  const unread = screen.getByText("收到分享：相册");
+  const unread = screen.getByText("收到转存：相册");
   const read = screen.getByText("已读通知");
   expect(unread.compareDocumentPosition(read) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -88,9 +88,9 @@ test("Escape 关闭面板并把焦点还给铃铛", async () => {
 test("单条点击跳转并标记已读", async () => {
   const { user } = renderWith();
   await user.click(screen.getByRole("button", { name: /通知/ }));
-  await user.click(await screen.findByText("收到分享：相册"));
+  await user.click(await screen.findByText("收到转存：相册"));
   await waitFor(() => expect(markNotificationRead).toHaveBeenCalled());
   // react-query 的 mutationFn 还会收到 context 第二参，这里只校验 id
   expect(vi.mocked(markNotificationRead).mock.calls[0][0]).toBe("n1");
-  expect(screen.getByTestId("loc")).toHaveTextContent("/shares");
+  expect(screen.getByTestId("loc")).toHaveTextContent("/transfers");
 });

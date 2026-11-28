@@ -311,7 +311,7 @@ export function StorageSection() {
             ))}
           </div>
           <Field label="名称">
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：家庭归档盘" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="例如：归档盘" />
           </Field>
 
           {kind === "s3" ? (

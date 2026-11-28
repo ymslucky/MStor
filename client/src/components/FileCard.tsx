@@ -10,7 +10,7 @@ interface Props {
   node: Node;
   /** 卡片缩略图地址：有服务端缩略图用缩略图，否则图片回落到原图，非图片用图标 */
   thumbSrc: string | null;
-  /** 「已分享」等角标 */
+  /** 状态角标（如「转存中」） */
   badge?: ReactNode;
   /** 右上角操作组（网格视图的操作入口；悬停/聚焦出现，触屏常显） */
   actions?: ReactNode;

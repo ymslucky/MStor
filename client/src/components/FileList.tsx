@@ -26,7 +26,7 @@ import {
   VIRTUAL_THRESHOLD,
 } from "../lib/constants";
 import { hasNodeDrag, readNodeDrag, setNodeDrag } from "../lib/dnd";
-import { Pill, EmptyState } from "./ui";
+import { EmptyState } from "./ui";
 import { toast } from "./Toaster";
 import VirtualizedList, { getRowHeight } from "./VirtualizedList";
 import { RowAction } from "./RowAction";
@@ -68,8 +68,6 @@ interface Props {
   view?: "list" | "grid";
   /** 行/卡片右键菜单（桌面端） */
   onNodeContextMenu?: (e: ReactMouseEvent<HTMLElement>, node: Node) => void;
-  /** 显示「已分享」Pill 的节点 id */
-  sharedIds?: ReadonlySet<string>;
   /** 键盘导航：焦点行 ring 高亮 */
   focusIndex?: number;
   /** 键盘导航容器（ref + keydown，容器内 rows 带 data-file-row） */
@@ -113,7 +111,6 @@ export default function FileList({
   tapOpens = true,
   view = "list",
   onNodeContextMenu,
-  sharedIds,
   focusIndex,
   containerRef,
   onContainerKeyDown,
@@ -349,7 +346,8 @@ export default function FileList({
         }
       : {};
 
-  const sharedBadge = (n: Node) => (sharedIds?.has(n.id) ? <Pill tone="accent">已分享</Pill> : null);
+  const sharedBadge = (_n: Node) => null;
+  // 角标位保留给未来状态（如「转存中」）；当前没有需要展示的节点级角标
 
   const copyName = (n: Node) => {
     void navigator.clipboard?.writeText(n.name);

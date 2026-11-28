@@ -13,7 +13,7 @@ interface Props {
   checkboxEl?: ReactNode;
   /** 容器渲染的「复制文件名」按钮（沿用容器里的 RowAction 样式） */
   copyButton?: ReactNode;
-  /** 已分享等角标 */
+  /** 状态角标（如「转存中」） */
   badge?: ReactNode;
   /** 容器渲染的操作列（下载 + 外部 actions） */
   actionCell: ReactNode;

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Button, Surface } from "./ui";
 
 /**
- * 批量操作浮条：文件页 / 回收站 / 分享页共用同一份定位与容器样式。
+ * 批量操作浮条：文件页 / 回收站 / 转存页共用同一份定位与容器样式。
  * 只负责「已选 N 项 + 操作按钮槽位 + 取消」，具体动作由调用方注入。
  */
 export function SelectionBar({

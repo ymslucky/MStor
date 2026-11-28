@@ -62,7 +62,7 @@ vi.mock("../api/notifications", () => ({
   listNotifications: vi.fn(async () => ({
     unread: 1,
     items: [
-      { id: "n1", workspace_id: "w1", user_id: "u1", kind: "share", title: "收到分享", body: null, link: null, read_at: null, created_at: Date.now() },
+      { id: "n1", workspace_id: "w1", user_id: "u1", kind: "transfer", title: "收到转存", body: null, link: null, read_at: null, created_at: Date.now() },
     ],
   })),
   markNotificationRead: vi.fn(),
@@ -75,7 +75,7 @@ describe("无障碍闸门", () => {
       <div>
         <Button>保存</Button>
         <Button variant="ghost">取消</Button>
-        <Pill tone="accent">已分享</Pill>
+        <Pill tone="accent">转存中</Pill>
         <Input aria-label="名称" placeholder="名称" />
         <IconButton label="关闭">
           <Cloud size={16} aria-hidden />
@@ -145,7 +145,7 @@ describe("无障碍闸门", () => {
   test("通知面板", async () => {
     const { baseElement } = wrap(<NotificationBell />);
     await userEvent.setup().click(screen.getByRole("button", { name: /通知/ }));
-    await screen.findByText("收到分享");
+    await screen.findByText("收到转存");
     expect(await axe(baseElement)).toHaveNoViolations();
   });
 

@@ -87,13 +87,14 @@ test("401 throws ApiError without navigating (hint page decides)", async () => {
   expect(assigned).toEqual([]);
 });
 
-test("401 on public share endpoint throws SHARE_PASSWORD", async () => {
+test("转存协议端点的 401 不触发会话续期，按普通错误抛给页面", async () => {
   const { assigned } = stubLocation();
   vi.stubGlobal("fetch", vi.fn(async () =>
-    new Response(JSON.stringify({ error: { code: "SHARE_PASSWORD", message: "需要提取码" } }), { status: 401 }),
+    new Response(JSON.stringify({ error: { code: "UNAUTHORIZED", message: "请先登录" } }), { status: 401 }),
   ));
-  const err: ApiError = await api("/api/s/tok").then(() => { throw new Error("should reject"); }, (e: ApiError) => e);
-  expect(err.code).toBe("SHARE_PASSWORD");
+  const err: ApiError = await api("/api/t/tok").then(() => { throw new Error("should reject"); }, (e: ApiError) => e);
+  expect(err.status).toBe(401);
+  expect(err.path).toBe("/api/t/tok");
   expect(assigned).toEqual([]);
 });
 
