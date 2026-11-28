@@ -322,7 +322,7 @@ const CASES = [
   { name: "dark-desktop", path: "/", width: 1440, height: 900, marker: "全部文件", dark: true },
   {
     name: "palette", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "document.querySelector('[aria-label=\"全局搜索\"]')?.click(); true",
+    action: "document.querySelector('[aria-label=\"搜索全部文件\"]')?.click(); true",
     check: "!!document.querySelector('[aria-label=\"搜索文件名\"]')",
   },
   {

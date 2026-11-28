@@ -379,13 +379,12 @@ export default function Explorer({ me }: { me: Me }) {
             {nameQuery ? (
               <button className="ms-icon-btn" style={{ width: 18, height: 18 }} aria-label="清除筛选" onClick={() => setNameQuery("")}><X size={12} aria-hidden /></button>
             ) : (
-              <span className="ms-kbd" aria-hidden>/</span>
+              <button className="ms-kbd" onClick={() => setPaletteOpen(true)} aria-label="搜索全部文件" title="搜索全部文件（Ctrl/⌘+K）">⌘K</button>
             )}
           </label>
-          <button className="ms-icon-btn ms-hide-mobile" aria-label="全局搜索" title="全局搜索（Ctrl/⌘+K）" onClick={() => setPaletteOpen(true)}><Search size={15} aria-hidden /></button>
           <span className="ms-sep ms-hide-mobile" aria-hidden />
           <button className="ms-icon-btn" aria-label="目录树" aria-pressed={treeOpen} title="目录树" onClick={() => setTreeOpen((v) => !v)}><MenuIcon size={15} aria-hidden /></button>
-          <button className="ms-icon-btn ms-hide-mobile" aria-label="详情栏" aria-pressed={inspectorOpen} title="详情栏" onClick={() => setInspectorOpen((v) => !v)}><PanelRight size={15} aria-hidden /></button>
+          <button className="ms-icon-btn ms-hide-mobile" aria-label="详情栏" aria-pressed={inspectorOpen && !!inspected} title="详情栏" onClick={() => setInspectorOpen((v) => !v)}><PanelRight size={15} aria-hidden /></button>
           <button className="ms-icon-btn" aria-label="刷新" title="刷新" onClick={refresh}><RefreshCw size={14} aria-hidden /></button>
           <button className="ms-btn ms-hide-mobile" onClick={() => fileInput.current?.click()}>上传</button>
           <button className="ms-btn ms-hide-mobile" data-variant="primary" onClick={() => setDialog({ kind: "new" })}>新建文件夹</button>
@@ -715,7 +714,7 @@ export default function Explorer({ me }: { me: Me }) {
           <span className="ms-num ms-quota-text">{formatBytes(me.usedBytes)} / {formatBytes(me.quotaBytes)}</span>
         </span>
         <span className="ms-sep ms-status-total" aria-hidden />
-        <span className="ms-num ms-status-total" title="当前筛选结果的总大小">{listing.data ? formatBytes(visible.reduce((sum, n) => sum + (n.size ?? 0), 0)) : "—"}</span>
+        <span className="ms-num ms-status-total" title="当前筛选结果的总大小">共 {listing.data ? formatBytes(visible.reduce((sum, n) => sum + (n.size ?? 0), 0)) : "—"}</span>
       </div>
 
       {/* 批量条 */}
@@ -1210,7 +1209,7 @@ function SearchPalette({ currentDir, onClose, onOpenDir, onPreview }: {
           <span><span className="ms-kbd">↑</span> <span className="ms-kbd">↓</span> 选择</span>
           <span><span className="ms-kbd">Enter</span> 打开</span>
           <span><span className="ms-kbd">Esc</span> 关闭</span>
-          <span style={{ marginLeft: "auto" }}>{items.length > 0 ? `共 ${items.length} 条` : "服务端文件名索引"}</span>
+          <span style={{ marginLeft: "auto" }}>{items.length > 0 ? `共 ${items.length} 条` : "搜索全部文件夹"}</span>
         </div>
       </div>
     </div>

@@ -78,3 +78,25 @@
 
 .ms-only-mobile { display: none; }
 @media (max-width: 860px) { .ms-only-mobile { display: inline-flex !important; } }
+
+/* ===== fix batch（复核第一轮）===== */
+.ms-cell-check { overflow: hidden; }
+.ms-table tbody tr[data-focus="true"]:not([data-selected="true"]) td:first-child { box-shadow: none; }
+.ms-search, .ms-select { height: 30px; }
+.ms-seg .ms-icon-btn { width: 26px; height: 26px; }
+.ms-row-actions .ms-icon-btn { width: 26px; height: 26px; }
+.ms-inspect-actions .ms-btn { height: 30px; }
+.ms-btn[data-variant="primary"]:disabled { background: var(--ms-panel-3); border-color: var(--ms-line-2); color: var(--ms-ink-3); box-shadow: none; opacity: 1; }
+.ms-quota-bar { background: var(--ms-line-2); }
+.ms-tile-thumb { border-color: transparent; background: var(--ms-panel-2); }
+.ms-bulk-count b { display: none; }
+.ms-root .ms-icon-chip[data-kind="dir"] { color: var(--ms-accent-ink); }
+.ms-root .ms-icon-chip[data-kind="image"],
+.ms-root .ms-icon-chip[data-kind="video"],
+.ms-root .ms-icon-chip[data-kind="doc"],
+.ms-root .ms-icon-chip[data-kind="archive"] { color: var(--ms-ink-2); }
+@media (max-width: 860px) {
+  .ms-root input[type="checkbox"] { width: 18px; height: 18px; }
+  .ms-row-actions .ms-icon-btn, .ms-icon-btn { width: 32px; height: 32px; }
+  .ms-search, .ms-select { height: 32px; }
+}
