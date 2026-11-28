@@ -100,3 +100,60 @@
   .ms-row-actions .ms-icon-btn, .ms-icon-btn { width: 32px; height: 32px; }
   .ms-search, .ms-select { height: 32px; }
 }
+
+/* ===== 第三批：标签页与预览缩略条 ===== */
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface-1);
+  color: var(--color-ink-2);
+  font-size: 12px;
+}
+.tag-chip:hover { border-color: var(--color-line-strong); color: var(--color-ink); }
+.tag-chip[data-active="true"] {
+  background: var(--color-primary-soft);
+  border-color: color-mix(in srgb, var(--color-primary) 35%, var(--color-line));
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+
+/* 预览：底部缩略条，可直接跳转 */
+.ms-preview-strip {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  overflow-x: auto;
+  border-top: 1px solid var(--ms-line);
+  background: var(--ms-panel);
+}
+.ms-preview-strip button {
+  flex: 0 0 auto;
+  width: 52px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid var(--ms-line);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--ms-panel-2);
+  cursor: pointer;
+}
+.ms-preview-strip button[data-active="true"] { border-color: var(--ms-accent); box-shadow: 0 0 0 1px var(--ms-accent); }
+.ms-preview-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* 移动端批量条改为底部栏，而不是居中胶囊 */
+@media (max-width: 860px) {
+  .ms-bulk {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    transform: none;
+    max-width: none;
+    border-radius: 10px;
+    overflow-x: auto;
+  }
+}

@@ -100,3 +100,16 @@
   .app-shell .content-surface { padding: 6px; }
   .app-shell [data-scroll-region] { padding: 12px; border-radius: 8px; }
 }
+
+/* 旧页面单行表格与 Explorer 的行高节奏对齐 */
+.app-shell .content-surface table td,
+.app-shell .content-surface table th {
+  padding-top: 5px;
+  padding-bottom: 5px;
+}
+
+/* 标签 pill 的激活态在 shell 内保持可见 */
+.app-shell .content-surface .tag-chip[data-active="true"] {
+  outline: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
+  outline-offset: -1px;
+}

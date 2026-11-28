@@ -7,7 +7,8 @@ import type { Node } from "../api/types";
 import { AsyncState } from "../components/AsyncState";
 import { PageHeader } from "../components/layout/PageHeader";
 import { toast } from "../components/Toaster";
-import { Button, ConfirmDialog, Dialog, EmptyState, GlassCard, Input, Pill } from "../components/ui";
+import { Button, ConfirmDialog, Dialog, EmptyState, GlassCard, Input } from "../components/ui";
+import { Trash2 } from "lucide-react";
 import { NodeIcon } from "../components/NodeIcon";
 import { queryKeys } from "../lib/queryKeys";
 import { formatBytes, formatDate } from "../lib/format";
@@ -168,11 +169,12 @@ export default function LibraryPage({ kind }: { kind: Kind }) {
             </Button>
           </form>
           {tagId && (
-            <div className="flex items-center gap-2">
+            <>
+              <span aria-hidden className="mx-1 h-5 w-px bg-line" />
               <label className="flex items-center gap-1.5 text-xs text-ink-3">
-                颜色
+                当前标签颜色
                 <select
-                  aria-label="修改标签颜色"
+                  aria-label="当前标签颜色"
                   value={selectedTag?.color ?? ""}
                   disabled={update.isPending}
                   onChange={(e) => {
@@ -199,28 +201,37 @@ export default function LibraryPage({ kind }: { kind: Kind }) {
               >
                 重命名
               </Button>
-              <Button size="sm" variant="danger" onClick={() => setDeletingTag(true)}>
-                删除该标签
-              </Button>
-            </div>
+              <button
+                type="button"
+                aria-label="删除当前标签"
+                title="删除当前标签"
+                onClick={() => setDeletingTag(true)}
+                className="ml-auto flex h-8 w-8 items-center justify-center rounded-btn text-danger-text hover:bg-danger-soft"
+              >
+                <Trash2 size={15} aria-hidden />
+              </button>
+            </>
           )}
         </div>
       )}
 
       {kind === "tags" && tags && tags.length > 0 && (
-        <div className="mb-3 flex flex-wrap gap-2">
-          <Pill tone={tagId ? "neutral" : "accent"}>
-            <button type="button" onClick={() => setParams({})} className="px-1">
-              全部标签
-            </button>
-          </Pill>
+        <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="标签筛选">
+          <button type="button" className="tag-chip" data-active={!tagId} onClick={() => setParams({})}>
+            全部标签
+          </button>
           {tags.map((t) => (
-            <Pill key={t.id} tone={tagId === t.id ? "accent" : "neutral"}>
-              <button type="button" onClick={() => setParams({ tag: t.id })} className="flex items-center gap-1.5 px-1">
-                <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: tagDotColor(t.color) }} />
-                {t.name}
-              </button>
-            </Pill>
+            <button
+              key={t.id}
+              type="button"
+              className="tag-chip"
+              data-active={tagId === t.id}
+              aria-pressed={tagId === t.id}
+              onClick={() => setParams({ tag: t.id })}
+            >
+              <span aria-hidden className="h-2 w-2 rounded-full" style={{ backgroundColor: tagDotColor(t.color) }} />
+              {t.name}
+            </button>
           ))}
         </div>
       )}

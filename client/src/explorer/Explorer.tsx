@@ -1081,6 +1081,7 @@ function PreviewOverlay({ node, siblings, onClose, onDownload }: {
   useEffect(() => { setBroken(false); }, [current.id]);
 
   const kind = chipKind(current);
+  const images = useMemo(() => list.filter((n) => chipKind(n) === "image"), [list]);
   return (
     <div className="ms-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="ms-preview" role="dialog" aria-label={`预览 ${current.name}`} aria-modal="true">
@@ -1133,6 +1134,21 @@ function PreviewOverlay({ node, siblings, onClose, onDownload }: {
           <span>{multi ? "切换上一项 / 下一项" : "仅此一项"}</span>
           <span style={{ marginLeft: "auto" }}><span className="ms-kbd">Esc</span> 关闭</span>
         </div>
+        {multi && images.length > 1 && (
+          <div className="ms-preview-strip" role="group" aria-label="预览缩略图">
+            {images.slice(0, 14).map((n) => (
+              <button
+                key={n.id}
+                type="button"
+                data-active={n.id === current.id}
+                aria-label={`切换到 ${n.name}`}
+                onClick={() => setIndex(list.findIndex((x) => x.id === n.id))}
+              >
+                <img src={contentUrl(n.id)} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
