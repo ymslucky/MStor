@@ -10,7 +10,7 @@
 | [spec/ARCHITECTURE.md](./spec/ARCHITECTURE.md) | 拓扑、模块边界、数据流 | 模块、运行时、一致性策略变化 | `server/index.ts`、`server/**`、`client/src/**` |
 | [spec/DATA.md](./spec/DATA.md) | 表职责、不变量、迁移策略 | schema、索引、数据保留变化 | `sql/schema.sql`、`migrations/**` |
 | [spec/API.md](./spec/API.md) | 端点、错误码、兼容规则 | API 行为变化 | `server/routes/**` |
-| [spec/SECURITY.md](./spec/SECURITY.md) | 认证、隔离、分享、审计、密钥 | 安全模型变化 | `server/middleware/**`、`server/routes/**` |
+| [spec/SECURITY.md](./spec/SECURITY.md) | 认证、隔离、转存链接、审计、密钥 | 安全模型变化 | `server/middleware/**`、`server/routes/**` |
 | [spec/TESTING.md](./spec/TESTING.md) | 测试策略与质量门禁 | 测试体系或覆盖率口径变化 | `test/**`、`client/src/**/*.test.*` |
 | [spec/OPERATIONS.md](./spec/OPERATIONS.md) | 配置、发布、回滚、应急 | 部署或运维流程变化 | `.github/workflows/**`、`wrangler.jsonc` |
 | [decisions/DECISIONS.md](./decisions/DECISIONS.md) | 不可逆决策与取舍 | 产品方向或架构决策变化 | 相关 SPEC |
@@ -68,7 +68,7 @@
 | 修复 404 / 403 | `SECURITY` + `API` + access middleware + 权限测试 |
 | 文件树 / 移动 / 回收站 | `DATA` + `ARCHITECTURE` + nodes/trash 实现与测试 |
 | 上传 / 下载 | `API` + `DATA` + uploads/files 实现与测试 |
-| 分享 | `SECURITY` + `API` + shares 实现与测试 |
+| 转存 | `SECURITY` + `API` + transfers/imports 实现与测试 |
 | schema 变更 | `DATA` + `OPERATIONS` + schema/migration 校验 |
 | UI 调整 | `DESIGN` + `PRODUCT` + `TESTING` + 对应组件测试 |
 | 发布回滚 | `OPERATIONS` + `SECURITY` + workflow / wrangler |

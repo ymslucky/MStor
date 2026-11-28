@@ -79,7 +79,7 @@
 - 登录；
 - 文件列表；
 - 上传/下载小文件；
-- 分享撤销；
+- 转存链接撤销；
 - cron 无错误。
 
 ## 5. 备份
@@ -125,7 +125,7 @@ SELECT COUNT(*) FROM orphan_objects;
 必须保持：
 
 - Worker 级 Access 保护覆盖全部入口；
-- Bypass 应用仅放行公开分享与 health 路径；
+- Bypass 应用仅放行 `/api/health`、`/api/meta`、`/api/t/*`；
 - `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` 与控制台一致；
 - predeploy 配置校验通过。
 
@@ -133,8 +133,8 @@ SELECT COUNT(*) FROM orphan_objects;
 
 - 受保护 API 未登录 302/401；
 - `/api/health` 匿名可达；
-- 公开分享匿名可达；
-- 已撤销分享不可达；
+- 转存协议端点匿名可达（manifest / objects）；
+- 已撤销的转存链接不可达；
 - 登出后 API 不可访问。
 
 ## 9. 应急处理

@@ -13,8 +13,8 @@ Cloudflare Access
 Cloudflare Worker
   ├── Hono middleware：认证、CSRF、用户、workspace、角色
   ├── Routes：HTTP 协议与请求校验
-  ├── data/lib：文件树、上传、分享、回收站、审计等业务模块
-  ├── D1：身份、元数据、配额、分享、审计、配置
+  ├── data/lib：文件树、上传、转存、回收站、审计等业务模块
+  ├── D1：身份、元数据、配额、转存、审计、配置
   └── R2：文件对象、缩略图
 ```
 
@@ -27,7 +27,7 @@ Cloudflare Worker
 - R2 是对象存储，不承担权限判断。
 - API 无本地磁盘状态； isolate 内存只能做短时缓存。
 - scheduled handler 每日运行维护任务。
-- 所有用户请求必须经过 Access JWT 验证，`/api/health` 与受控公开分享路径除外。
+- 所有用户请求必须经过 Access JWT 验证，`/api/health`、`/api/meta` 与 `/api/t/*` 转存协议端点除外。
 
 ## 3. 服务端模块边界
 
@@ -128,8 +128,7 @@ client/src/lib        纯工具
 - 清理过期回收站；
 - 清扫孤儿 R2 对象（按后端分组）；
 - 中止过期上传；
-- 清理分享提取码尝试；
-- 清理过期分享会话；
+- 推进跨实例转存作业；
 - 校准 workspace `used_bytes`；
 - 推进存储迁移作业（ADR-0010）；
 - 清理 `operations` 与 `share_downloads` 流水。

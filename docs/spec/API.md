@@ -163,7 +163,7 @@ Admin act-as：
 | `NOT_FOUND` | 资源不存在或跨租户不可见 |
 | `BAD_REQUEST` | 参数错误 / 非法 JSON |
 | `CONFLICT` | 同名冲突等状态冲突 |
-| `RATE_LIMITED` | 分享提取码等限流 |
+| `RATE_LIMITED` | 通用限流（当前仅保留语义） |
 | `QUOTA_EXCEEDED` | 个人空间配额不足 |
 | `STORAGE_FULL` | 站点全局预算不足 |
 | `BAD_GATEWAY` | R2 / 上游暂时不可用 |
@@ -175,7 +175,7 @@ Admin act-as：
 - Range 请求返回 206。
 - 不合法 Range 按标准语义处理。
 - 缩略图不可变，可使用私有长缓存。
-- 公开分享下载的 Range / 预览不应重复扣减下载次数，完整下载按 dedupe key 计数。
+- 转存协议的对象流支持 Range；转存计数只记成功复制，不按 Range 扣次。
 
 ## 6. 兼容性规则
 

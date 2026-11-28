@@ -57,7 +57,7 @@
 - 用户审批 / 停用 / 配额变更；
 - 平台设置变化；
 - 删除、批量删除、彻底删除；
-- 分享创建 / 撤销 / 批量撤销；
+- 转存链接创建 / 撤销 / 跨实例作业；
 - 高风险拒绝或失败事件（有明确排障价值时）。
 
 实现要求：
@@ -75,7 +75,7 @@
 - `wrangler.jsonc` 中只允许非敏感配置。
 - 存储后端凭据（access key、service account 私钥、refresh token）以 AES-256-GCM 加密入库，主密钥只存在于 secret `STORAGE_ENC_KEY`；未配置主密钥时拒绝写入凭据。
 - 存储凭据与密文永不进入 API 响应、日志或审计 meta。
-- Access Bypass 路径仅限 `/s`、`/s/*`、`/api/s/*`、`/api/health`。
+- Access Bypass 路径仅限 `/api/health`、`/api/meta`、`/api/t/*`（`/t/*` 页面可继续受 Access 保护）。
 - `predeploy` 的 Access 配置校验失败时必须阻断部署。
 
 ## 8. 依赖与供应链
@@ -87,14 +87,14 @@
 
 ## 9. 安全测试必测矩阵
 
-每次涉及认证、分享、文件读取、admin 功能时必须覆盖：
+每次涉及认证、转存、文件读取、admin 功能时必须覆盖：
 
 - 匿名访问；
 - 普通用户访问他人资源；
 - pending 用户访问；
 - disabled 用户访问；
 - admin act-as；
-- 撤销 / 过期 / 超次数分享；
+- 链接撤销 / 子对象越权 / 跨实例来源伪造；
 - 提取码限流；
 - Range 下载；
 - 批量操作跨租户 id；
