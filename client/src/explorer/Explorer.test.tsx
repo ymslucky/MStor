@@ -238,6 +238,21 @@ test("上传失败项提供重试入口", async () => {
   expect(uploads.retry).toHaveBeenCalledWith(7);
 });
 
+test("上传托盘同时展示进行中与失败项，失败项可重试", async () => {
+  uploads.state.items = [
+    { key: 1, name: "家庭录像.mp4", progress: 48, status: "uploading" },
+    { key: 2, name: "年度预算2027.xlsx", progress: 0, status: "error" },
+  ];
+  const { user } = renderExplorer();
+  await screen.findByText("a.txt");
+  const tray = screen.getByRole("status", { name: "上传队列" });
+  expect(tray).toHaveTextContent("上传队列");
+  expect(tray).toHaveTextContent("48%");
+  expect(tray).toHaveTextContent("失败");
+  await user.click(within(tray).getByRole("button", { name: "重试 年度预算2027.xlsx" }));
+  expect(uploads.retry).toHaveBeenCalledWith(2);
+});
+
 test("命令面板用服务端搜索并展示路径", async () => {
   vi.mocked(searchNodes).mockResolvedValue({
     nodes: [node({ id: "f1", name: "a.txt" })],
