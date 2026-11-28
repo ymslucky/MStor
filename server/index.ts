@@ -66,6 +66,13 @@ export default {
       advanceImportJobs(env),
       // operations 只需 30 秒窗口；历史迁移与撤销记录保留 1 天
       env.DB.prepare("DELETE FROM operations WHERE expires_at < ?1").bind(Date.now() - 86_400_000).run(),
+      // 转存：已结束的作业保留 30 天，已撤销链接保留 90 天（链接本身随节点级联删除）
+      env.DB.prepare(
+        "DELETE FROM import_jobs WHERE status IN ('done','cancelled','failed') AND updated_at < ?1",
+      ).bind(Date.now() - 30 * 86_400_000).run(),
+      env.DB.prepare("DELETE FROM transfer_links WHERE revoked_at IS NOT NULL AND revoked_at < ?1").bind(
+        Date.now() - 90 * 86_400_000,
+      ).run(),
       // 每日全量校准 used_bytes 兜底（防止极端并发下冗余列漂移）
       env.DB.prepare(`UPDATE workspaces SET used_bytes = (
         SELECT COALESCE(SUM(size), 0) FROM nodes

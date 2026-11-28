@@ -96,6 +96,19 @@ test("同实例转存整棵目录：结构、配额与撤销", async () => {
   expect(after.status).toBe(404);
 });
 
+test("自己不能把目录转存到它的子目录里", async () => {
+  const owner = await seedUser();
+  const dir = await seedNode({ owner_id: owner.id, name: "album", is_dir: 1 });
+  const sub = await seedNode({ owner_id: owner.id, name: "sub", is_dir: 1, parent_id: dir.id });
+  const link = await createLink(owner, dir.id);
+  const res = await SELF.fetch(`https://example.com/api/t/${link.token}/import`, {
+    method: "POST",
+    headers: { ...(await sessionHeaders(owner)), ...json },
+    body: JSON.stringify({ parentId: sub.id }),
+  });
+  expect(res.status).toBe(400);
+});
+
 test("跨实例转存：探测实例 → 拉取 manifest → 逐项写入", async () => {
   const u = await seedUser();
   const headers = await sessionHeaders(u);

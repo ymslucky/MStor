@@ -1,5 +1,5 @@
 import { errors, HttpError } from "../lib/errors";
-import { assertQuota, childPath, getNode, resolveParent, subtreePrefix, subtreeRange, uniqueName } from "../lib/nodes";
+import { assertQuota, childPath, getNode, isDescendant, resolveParent, subtreePrefix, subtreeRange, uniqueName } from "../lib/nodes";
 import { storageDeltaStmt } from "./storage";
 import { auditStmt } from "../lib/audit";
 import type { NodeRow, TransferLinkRow } from "../types";
@@ -209,6 +209,10 @@ export async function importSubtreeLocally(
   const root = await linkTarget(db, link);
   const parent = await resolveParent(db, targetWorkspaceId, parentId);
   if (!parent || !parent.is_dir) throw errors.notFound();
+  // 自己转存自己：目标目录若在源子树内会复制出递归嵌套，直接拒绝（跨 workspace 不存在这个关系）
+  if (link.workspace_id === targetWorkspaceId && (await isDescendant(db, link.workspace_id, root.id, parent.id))) {
+    throw errors.badRequest("不能转存到源目录自身或其子目录");
+  }
   const rows = await subtreeRows(db, link.workspace_id, root);
   if (rows.length > MAX_TRANSFER_ITEMS) {
     throw new HttpError(413, "TRANSFER_TOO_LARGE", `对象超过 ${MAX_TRANSFER_ITEMS} 项，请分批转存`);
