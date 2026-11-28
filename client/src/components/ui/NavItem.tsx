@@ -2,7 +2,7 @@ import type * as React from "react";
 import { NavLink } from "react-router-dom";
 import { cn } from "../../lib/cn";
 
-/** 常规导航项：移动抽屉和展开场景使用；当前项用信号紫浅底。 */
+/** 侧栏来源列表项（macOS source list）：26px 行高、圆角 6、当前项蓝底浅色。 */
 export function NavItem({
   to,
   icon,
@@ -24,19 +24,23 @@ export function NavItem({
       style={{ minHeight: "var(--density-row-h)" }}
       className={({ isActive }) =>
         cn(
-          "flex items-center gap-3 rounded-btn px-3 text-sm transition-colors",
+          "flex items-center gap-2 rounded-[6px] px-2 text-base transition-colors",
           isActive
-            ? "bg-primary-soft font-medium text-primary-text"
+            ? "bg-[color:var(--selection-bg)] font-medium text-primary-text"
             : "state-layer text-ink-2 hover:text-ink",
         )
       }
     >
-      {icon && (
-        <span aria-hidden className="shrink-0">
-          {icon}
-        </span>
+      {({ isActive }) => (
+        <>
+          {icon && (
+            <span aria-hidden className={cn("shrink-0", isActive ? "text-primary" : "text-ink-3")}>
+              {icon}
+            </span>
+          )}
+          <span className="truncate">{children}</span>
+        </>
       )}
-      <span className="truncate">{children}</span>
     </NavLink>
   );
 }

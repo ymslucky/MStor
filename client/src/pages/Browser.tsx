@@ -21,7 +21,7 @@ import { BrowserDialogs } from "../components/BrowserDialogs";
 import { NodeRowActions } from "../components/NodeRowActions";
 import { BatchBar } from "../components/BatchBar";
 import { BatchTagDialog } from "../components/BatchTagDialog";
-import { Button, EmptyState, GlassCard, Skeleton } from "../components/ui";
+import { Button, EmptyState, Skeleton } from "../components/ui";
 import { useBatchOps } from "../hooks/useBatchOps";
 import { useBrowserDialogs } from "../hooks/useBrowserDialogs";
 import { useNodeActions } from "../hooks/useNodeActions";
@@ -313,18 +313,16 @@ export default function Browser() {
         }}
       />
       {query.data && (
-        <GlassCard className="mb-4 p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <Breadcrumb crumbs={query.data.breadcrumb} onDropNode={dropMove} />
-            </div>
-            <div className="flex shrink-0 items-center gap-2 text-xs text-ink-3">
-              <span className="num">目录 {dirCount}</span>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-3">
+            <Breadcrumb crumbs={query.data.breadcrumb} onDropNode={dropMove} />
+            <span className="hidden shrink-0 items-center gap-2 text-xs text-ink-3 sm:flex">
+              <span className="num">{dirCount} 个文件夹</span>
               <span aria-hidden className="h-3 w-px bg-line" />
-              <span className="num">文件 {fileCount}</span>
+              <span className="num">{fileCount} 个文件</span>
               <span aria-hidden className="h-3 w-px bg-line" />
-              <span className="num">共 {nodes.length} 项</span>
-            </div>
+              <span className="num">{nodes.length} 项</span>
+            </span>
           </div>
           <BrowserToolbar
             typeFilter={typeFilter}
@@ -337,24 +335,24 @@ export default function Browser() {
             onUploadFiles={() => fileInput.current?.click()}
             onUploadFolder={pickFolder}
           />
-        </GlassCard>
+        </div>
       )}
       {query.isPending && (
-        <GlassCard className="p-3 sm:p-4">
-          <div className="space-y-2" aria-busy="true">
+        <div className="rounded-panel border border-line p-3">
+          <div className="space-y-1.5" aria-busy="true">
             {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="flex items-center gap-3 rounded-xl border border-line bg-bg-sub/50 p-3">
-                <Skeleton className="h-9 w-9 shrink-0" />
-                <Skeleton className="h-4 flex-1" />
-                <Skeleton className="hidden h-4 w-16 sm:block" />
-                <Skeleton className="h-4 w-20 shrink-0" />
+              <div key={i} className="flex items-center gap-3 rounded-[6px] px-2 py-1.5">
+                <Skeleton className="h-4 w-4 shrink-0" />
+                <Skeleton className="h-3.5 flex-1" />
+                <Skeleton className="hidden h-3.5 w-16 sm:block" />
+                <Skeleton className="h-3.5 w-20 shrink-0" />
               </div>
             ))}
           </div>
-        </GlassCard>
+        </div>
       )}
       {query.isError && (
-        <GlassCard className="p-3 sm:p-4">
+        <div className="rounded-panel border border-line p-3">
           <EmptyState
             icon={TriangleAlert}
             title="加载失败"
@@ -365,12 +363,11 @@ export default function Browser() {
               </Button>
             }
           />
-        </GlassCard>
+        </div>
       )}
 
       {query.data && (
-        <GlassCard className="px-3 pt-3 pb-0 sm:px-4 sm:pt-4 md:flex md:min-h-0 md:flex-1 md:flex-col">
-          <div className="md:flex md:min-h-0 md:flex-1 md:gap-4">
+        <div className="md:flex md:min-h-0 md:flex-1 md:gap-3">
             <div className="md:flex md:min-h-0 md:min-w-0 md:flex-1 md:flex-col md:overflow-hidden">
           <FileList
             nodes={nodes}
@@ -419,8 +416,7 @@ export default function Browser() {
                 onTag={setTagging}
               />
             )}
-          </div>
-        </GlassCard>
+        </div>
       )}
       <BatchBar
         count={selection.selected.size}

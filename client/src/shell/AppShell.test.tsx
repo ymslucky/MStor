@@ -49,8 +49,10 @@ function renderShell(initial = "/") {
 test("shows user name, quota and nav links", async () => {
   renderShell();
   expect((await screen.findAllByText(/Alice/)).length).toBeGreaterThan(0);
-  // 长页面统一在主内容区滚动，StatusBar/上传队列不会盖住最后一行
-  expect(document.getElementById("main-content")?.className).toContain("overflow-y-auto");
+  // 长页面统一在主内容区滚动（StatusBar 常驻底部，因此滚动容器是主内容区的子区域），
+  // StatusBar/上传队列不会盖住最后一行
+  const scroll = document.querySelector("#main-content [data-scroll-region]");
+  expect(scroll?.className).toContain("overflow-y-auto");
   // 桌面资料馆索引以 role="navigation" 语义断言；移动端抽屉为另一导航不干扰
   const nav = screen.getByRole("navigation", { name: "主导航" });
   expect(within(nav).getByRole("link", { name: "文件" })).toBeInTheDocument();

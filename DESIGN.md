@@ -1,13 +1,13 @@
-version: 4.0
-name: MStor Atelier Studio
-source: Impeccable replacement visual world
-primary: '#bc4b18'
+version: 5.0
+name: MStor Desktop
+source: macOS 桌面应用（替换 Atelier Studio）
+primary: '#0a7aff'
 surface: '#ffffff'
-canvas: '#f7f5f2'
-ink: '#1d1b18'
-line: '#e3ded6'
-radius-card: 16
-radius-panel: 20
+canvas: '#e9e9ec'
+ink: '#1d1d1f'
+line: '#e3e3e6'
+radius-card: 12
+radius-panel: 14
 space-base: 4
 ---
 
@@ -15,73 +15,79 @@ space-base: 4
 
 ## Concept
 
-**Atelier Studio**：MStor 是一间私人的资料工作室。界面以暖瓷白画布、深炭墨和陶土主色构成，像一个被整理得很好的作品库：不追求仪表盘的紧张感，也不模仿档案室的纸本，而是让照片、文档和目录以充足留白与清晰层级呈现。
+**MStor Desktop**：MStor 被当作一个跑在浏览器里的 macOS 应用。外面是桌面，里面是一扇窗：38px 标题栏带三个真实可用的信号灯，46px 统一工具栏，半透明侧栏（vibrancy）承接导航，内容区是纯白表面。它不模仿 macOS 的装饰，而是继承它的**结构**：小控件、紧节奏、材质分层、系统蓝选中。
+
+旧世界（Atelier Studio 的暖瓷白与陶土主色、Signal Desk 的深色命令轨）已整体替换，不再保留其色值、圆角与阴影。
 
 ## Color
 
-默认皮肤为 `atelier`（历史存储值 `paper` 映射到它）：
+- 桌面 `#e9e9ec`，冷灰渐变只为让窗口浮起来；窗口 `#ffffff`；侧栏 `rgb(246 246 248 / 0.72)` + 30px 背景模糊。
+- Text：`#1d1d1f` / `#545458` / `#636368`（三级，全部 ≥4.5:1）。
+- Line：`#e3e3e6` / `#c9c9ce`；控件底 `#ffffff` + `rgb(0 0 0 / 0.12)` 描边。
+- Accent：系统蓝 `#0a7aff`，hover `#0063d1`，文字 `#0b5ecf`，选中底 `rgb(10 122 255 / 0.14)`。
+- 状态：Positive `#1f8a3b`、Caution `#b26a00`、Critical `#d70015`；只表达状态，不做装饰。
+- 暗色：桌面 `#131315`、窗口 `#2c2c2e`、侧栏 `rgb(38 38 41 / 0.72)`、Ink `#f5f5f7`、Accent `#0a84ff`。
 
-- Canvas `#f7f5f2`：暖瓷白工作画布。
-- Raised `#ffffff` / Overlay `#ffffff`：作品与表层的清晰载体。
-- Sidebar `#f0ede8` / Sunken `#ebe7e0`：资料馆索引与填充。
-- Ink `#1d1b18` / `#55524b` / `#6b675f`。
-- Line `#e3ded6` / `#cfc7ba`。
-- Accent `#bc4b18`，hover `#9c3c13`，text `#9c3c13`，tint `#fff0e9`。
-- Positive `#20713d`，Caution `#99650d`，Critical `#b3291f`。状态色只表达状态。
+## Materials
 
-暗色为夜晚工作室：Canvas `#151412`，Raised `#1e1c19`，Sunken `#282521`，Ink `#f6f3ef`，Accent `#f19a72`。不得使用纯黑、蓝紫控制台色或彩色光晕。
+材质的职责是**区分层级**，不是做效果：
 
-Accent 只用于主操作、当前导航/筛选、选中指示、焦点环和链接。导航当前项为陶土浅底与深陶土文字，不用大面积实色。
+| 材质 | 用途 | 实现 |
+|---|---|---|
+| `.desktop` | 桌面底 | 冷灰渐变，一次性，不进内容区 |
+| `.window` | 窗口 | 圆角 12、`--shadow-window`、hairline 外描边 |
+| `.titlebar` | 标题栏 | 窗口色的 72% 混合，1px 分隔 |
+| `.toolbar` | 统一工具栏 | 76% 混合 + 20px 模糊 |
+| `.sidebar-material` | 侧栏 | 半透明 + 30px 模糊 + 右侧 1px |
+| `.content-surface` | 内容 | 纯色，无模糊 |
+
+禁止在内容区再加模糊、渐变或玻璃卡片；模糊只属于上面三个结构类。
 
 ## Typography
 
-UI 使用 Inter Variable；品牌词与页面标题使用 Plus Jakarta Sans。正文 14px / 1.5，辅助 13px，说明 12px，表头 11px 大写。页面标题 20px semibold，弹窗 16px semibold。大小、时间、配额、计数使用 tabular-nums。中文文案采用“对象 + 状态 / 动作 + 结果”，语气冷静、具体、有人味但不营销。
+- UI 字体：`-apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", sans-serif`（macOS 用 SF，其它平台退到 Inter）。
+- 基准 13px / 1.35；辅助 12px；说明 11px；页面标题 17–20px semibold；标题栏 13px semibold。
+- 负字距 `-0.003em`；数字、大小、计数一律 tabular-nums。
+- 中文文案：对象 + 状态 / 动作 + 结果；空态给下一步，不做营销。
 
-## Spacing
+## Spacing·Density
 
-4px 基准，常用 4 / 8 / 12 / 16 / 20 / 24 / 32 / 40。页面水平内边距移动 16、平板 24、桌面 32。卡片 16，控制舱 16，列表舒适 44 / 紧凑 38。留白用于区分作品与工具，不用空白制造迟疑。
+4px 基准；控件高 28（小号 24），行高 32（紧凑 26，触屏 44），工具栏 46，标题栏 38，侧栏 232。列表内边距 8–10，窗口内边距 12–16。
 
 ## Layout
 
-桌面是「资料馆索引 + 工作室画布」：
-
-- 左侧 264px 侧栏：品牌、当前空间、分组导航、容量卡与账户，底色比画布更深半层。
-- 顶部 64px 工作室栏：当前语境、全局搜索、通知；移动端承接菜单与退出。
-- 文件页第一层是作品控制舱：路径与对象统计在上，筛选/新建/上传/视图切换在下。
-- 主内容为白色圆角表面，吃满剩余宽度；长表格内部滚动。
-- 设置与长表单最大 768px；窄屏侧栏收进抽屉，控制舱自动折行。
-
-主内容是唯一页面滚动容器。层级保持 content → sticky → nav → overlay → modal → menu → toast，不使用裸 z-index。
+- 桌面窗口居中，四周留 22px；宽度 < 900px 时窗口铺满、无圆角。
+- 窗口 = 标题栏 → 工具栏 → 横向两栏（侧栏 + 内容）→ 状态栏。
+- 内容区是唯一滚动容器（状态栏常驻底部），长表格在内容区内滚动。
+- 侧栏可被黄灯收纳；收纳后内容占满窗口。
 
 ## Components
 
-- Button：高 32/36，圆角 10；主操作陶土实色，次操作白面描边，危险操作浅红底深红字。
-- NavItem：44px 高、圆角 10；当前项 accent tint，hover 只变底色。
-- Surface / GlassCard：白色表面、1px 暖灰描边、圆角 16；浮层圆角 20，投影向下且柔和。
-- Input：高 36，白底 1px 边，焦点 2px 陶土描边。
-- Filter pill：独立圆角胶囊，当前项 accent tint；禁止把筛选做成彩色标签墙。
-- Selection：列表选中 ink 6% + 3px ink rail；网格选中 ink 边 + ring。
-- Table：表头 11px 大写，sticky 属性写在 `th`，行 hover 只变背景。
-- Empty state：居中或左对齐都说明下一步，不只宣告空。
-- 浏览器表面：选区、光标、滚动条、链接下划线全部取语义令牌。
+- **Traffic lights**：12px 圆点，红=关闭窗口（可重开）、黄=收纳侧栏、绿=最大化；全部有 `aria-label` 与真实行为，禁止只画不发光的假信号灯。
+- **Toolbar**：左侧当前空间与身份，右侧全局搜索、通知；按钮 28px。
+- **Segmented control**：`--control-fill` 底、2px 内边距、当前段白底 + hairline 阴影；用于列表/网格切换。
+- **Search field**：28px 高、圆角 7、内阴影；聚焦时 3px 蓝色光晕。
+- **Row**：32px 高、圆角 6、整行选蓝；hover 只变底色；文件名 13px，元数据 11px 三级灰。
+- **List header**：26px，11px 三级灰，底部 1px 分隔。
+- **Sheet/Dialog**：14px 圆角、浮动阴影、`anim-sheet` 入场；不做全屏遮罩的深色命令轨。
+- **Empty state**：说明当前目录状态，并给出上传/新建的下一步。
 
 ## Motion
 
-120ms hover、180ms 状态、240ms 浮层；仅颜色、透明度和 2px 内轻微位移。无 spring/bounce/hover scale。`prefers-reduced-motion` 时全部归零。
+120ms hover、160ms 状态、220ms 浮层；只动颜色、透明度与 1–2px 位移。禁止 spring/bounce/hover scale；`prefers-reduced-motion` 全部归零。
+
+## Browser surfaces
+
+选区 `--selection-bg`、光标 `--accent`、滚动条 11px 圆角、焦点环 3px 系统蓝 45%、链接下划线偏移 2px、表格数字 tabular-nums。浏览器默认控件（checkbox、caret、selection）必须取语义令牌，这是「做过设计」的最便宜信号。
 
 ## Voice
 
-像一位细心的私人资料助理：安静、具体、可靠。标题描述对象，空态给出下一步，分享与删除明确边界、期限和不可恢复范围。
-
-## Brand
-
-MStor 标记为 34px 陶土圆角方块与白色云形；品牌词使用 display 字体。装饰限于纸张、画布、索引和圆润浮层，不使用地球、锁、火箭、家庭照片或仪表盘灯效。
+像 macOS 的对话框：说清对象、动作与后果，不解释自己。「文件实际大小与声明不符」这类错误必须给出恢复路径。
 
 ## Anti-patterns
 
-- 深色命令轨、电紫信号色、仪表盘紧张感；这是上一版被替换的世界。
-- 温绿档案纸和登记线；同样是过期世界。
-- 消费级玻璃拟态、渐变文本、彩色光晕、装饰性模糊。
-- 全宽 hero、无信息 kicker、同尺寸卡片墙。
-- 核心上传/下载/分享动作只依赖 hover。
-- 只用颜色表达状态，或让批量操作条遮挡内容。
+- 假 chrome：没有行为的信号灯、装饰性标题栏。
+- 内容区玻璃拟态、彩色光晕、渐变文字、霓虹描边。
+- 全宽卡片墙与「图标 + 标题 + 说明」的同尺寸卡片作为页面结构。
+- 桌面端 44px 行高（只在触屏媒体查询里放大）。
+- 纯颜色表达状态；hover 才可见的核心动作。

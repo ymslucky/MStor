@@ -48,13 +48,13 @@ export function BrowserToolbar({
           <Upload size={15} aria-hidden />
           上传
         </Button>
-        <div role="group" aria-label="视图切换" className="ml-1 inline-flex items-center gap-0.5 rounded-btn border border-line bg-bg-sub p-0.5">
-          <IconButton label="列表视图" active={view === "list"} aria-pressed={view === "list"} onClick={() => onView("list")}>
-            <List size={17} aria-hidden />
-          </IconButton>
-          <IconButton label="网格视图" active={view === "grid"} aria-pressed={view === "grid"} onClick={() => onView("grid")}>
-            <LayoutGrid size={17} aria-hidden />
-          </IconButton>
+        <div role="group" aria-label="视图切换" className="segmented ml-1">
+          <button type="button" aria-label="列表视图" aria-pressed={view === "list"} data-active={view === "list"} onClick={() => onView("list")}>
+            <List size={15} aria-hidden />
+          </button>
+          <button type="button" aria-label="网格视图" aria-pressed={view === "grid"} data-active={view === "grid"} onClick={() => onView("grid")}>
+            <LayoutGrid size={15} aria-hidden />
+          </button>
         </div>
       </div>
     </div>

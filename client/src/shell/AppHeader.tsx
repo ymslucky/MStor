@@ -3,7 +3,7 @@ import { CommandPalette } from "../components/CommandPalette";
 import { NotificationBell } from "../components/NotificationBell";
 import { IconButton } from "../components/ui";
 
-/** 工作室栏：桌面显示空间与身份，移动端保留导航、品牌语境和关键动作。 */
+/** 统一工具栏：与标题栏同材质，左侧是当前空间，右侧是全局搜索与通知。 */
 export function AppHeader({
   workspaceName,
   accountName,
@@ -18,20 +18,16 @@ export function AppHeader({
   onOpenMenu: () => void;
 }) {
   return (
-    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface-canvas px-4 sm:px-6 md:px-8">
-      <div className="flex min-w-0 flex-1 items-center gap-3">
+    <header className="toolbar shrink-0">
+      <div className="flex min-w-0 flex-1 items-center gap-2">
         <span className="md:hidden">
           <IconButton label="打开导航" onClick={onOpenMenu}>
-            <Menu size={19} aria-hidden />
+            <Menu size={17} aria-hidden />
           </IconButton>
         </span>
-        <div className="min-w-0">
-          <p className="truncate font-display text-base font-semibold tracking-tight text-ink md:text-lg">
-            {workspaceName ?? "我的资料"}
-          </p>
-          <p className="truncate text-2xs text-ink-3">
-            {accountName ? `${accountName} · ` : ""}MStor 私人资料工作室
-          </p>
+        <div className="min-w-0 leading-tight">
+          <p className="truncate text-sm font-semibold text-ink">{workspaceName ?? "我的资料"}</p>
+          <p className="truncate text-2xs text-ink-3">{accountName ? `${accountName} · 私人空间` : "私人空间"}</p>
         </div>
       </div>
 
@@ -40,7 +36,7 @@ export function AppHeader({
         <NotificationBell initialUnread={unreadCount} />
         <span className="md:hidden">
           <IconButton label="退出" onClick={onLogout}>
-            <LogOut size={19} aria-hidden />
+            <LogOut size={17} aria-hidden />
           </IconButton>
         </span>
       </div>

@@ -18,10 +18,11 @@ import StorageMeter from "../components/StorageMeter";
 import OfflineBar from "../components/OfflineBar";
 import { MobileNavDrawer } from "./MobileNavDrawer";
 import { PendingApproval } from "./PendingApproval";
+import { WindowFrame } from "../components/mac/WindowFrame";
 
 /**
- * Atelier Studio 外壳：左侧资料馆索引，顶部工作室栏，内容区作为画布。
- * 队列与浮层在导出层包住，切换路由不丢队列。
+ * Desktop 外壳：窗口标题栏 + 统一工具栏 + 半透明侧栏（vibrancy）+ 内容表面。
+ * 上传队列与浮层在导出层包住，切换路由不丢队列。
  */
 function AppShellLayout() {
   const me = useMe();
@@ -49,58 +50,58 @@ function AppShellLayout() {
   const actingAs = !!me.self && me.self.id !== me.id;
 
   return (
-    <div className="relative min-h-dvh">
-      <a
-        href="#main-content"
-        className="z-toast sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:rounded-btn focus:bg-surface-1 focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-lift"
-      >
-        跳到主要内容
-      </a>
-      <div className="relative z-content md:flex md:h-dvh">
-        <aside className="hidden h-dvh w-66 shrink-0 flex-col border-r border-line bg-surface-sidebar md:flex">
-          <LibraryRail
-            workspaceName={me.workspace?.name}
-            isPlatformAdmin={sessionAccount.role === "admin"}
-          />
-          <div className="space-y-3 border-t border-line px-3 py-4">
-            <StorageMeter usedBytes={me.usedBytes} quotaBytes={me.quotaBytes} />
-            <AccountMenu account={me} actingAs={actingAs} collapsed={false} onLogout={() => setLogoutOpen(true)} />
-          </div>
-        </aside>
+    <WindowFrame title={title} subtitle={me.workspace?.name ?? "MStor"}>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <a
+          href="#main-content"
+          className="z-toast sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:rounded-btn focus:bg-surface-1 focus:px-3 focus:py-2 focus:text-sm focus:text-ink focus:shadow-lift"
+        >
+          跳到主要内容
+        </a>
+        <AppHeader
+          workspaceName={me.workspace?.name}
+          accountName={me.name}
+          unreadCount={me.unreadNotifications ?? 0}
+          onLogout={() => setLogoutOpen(true)}
+          onOpenMenu={() => setMenuOpen(true)}
+        />
 
-        <div className="flex min-w-0 flex-1 flex-col">
-          <AppHeader
-            workspaceName={me.workspace?.name}
-            accountName={me.name}
-            unreadCount={me.unreadNotifications ?? 0}
-            onLogout={() => setLogoutOpen(true)}
-            onOpenMenu={() => setMenuOpen(true)}
-          />
-          <main
-            id="main-content"
-            className="min-w-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] sm:px-6 sm:py-6 md:flex md:min-h-0 md:flex-col md:px-8 md:py-8"
-          >
+        <div className="flex min-h-0 flex-1">
+          <aside className="app-sidebar sidebar-material hidden w-[232px] shrink-0 flex-col md:flex">
+            <LibraryRail
+              workspaceName={me.workspace?.name}
+              isPlatformAdmin={sessionAccount.role === "admin"}
+            />
+            <div className="space-y-2 border-t border-line px-3 py-3">
+              <StorageMeter usedBytes={me.usedBytes} quotaBytes={me.quotaBytes} />
+              <AccountMenu account={me} actingAs={actingAs} collapsed={false} onLogout={() => setLogoutOpen(true)} />
+            </div>
+          </aside>
+
+          <main id="main-content" className="content-surface relative flex min-w-0 flex-1 flex-col">
             {actingAs && (
-              <div className="mb-4 flex flex-wrap items-center gap-x-2 rounded-panel bg-warn-soft px-4 py-2 text-xs text-warn-text">
+              <div className="flex flex-wrap items-center gap-x-2 border-b border-line bg-warn-soft px-4 py-1.5 text-xs text-warn-text">
                 正在以管理员身份查看「{me.name}」的空间
                 <button className="font-medium underline" onClick={() => setExitActOpen(true)}>
                   退出该空间
                 </button>
               </div>
             )}
-            <ErrorBoundary key={pathname} compact title="这个页面出错了">
-              <Suspense
-                fallback={
-                  <div className="p-8 text-center text-sm text-ink-2" aria-busy="true">
-                    加载中…
-                  </div>
-                }
-              >
-                <Outlet context={me} />
-              </Suspense>
-            </ErrorBoundary>
+            <div data-scroll-region className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3 sm:px-4">
+              <ErrorBoundary key={pathname} compact title="这个页面出错了">
+                <Suspense
+                  fallback={
+                    <div className="p-8 text-center text-sm text-ink-2" aria-busy="true">
+                      加载中…
+                    </div>
+                  }
+                >
+                  <Outlet context={me} />
+                </Suspense>
+              </ErrorBoundary>
+            </div>
+            <StatusBar me={me} />
           </main>
-          <StatusBar me={me} />
         </div>
       </div>
 
@@ -141,7 +142,7 @@ function AppShellLayout() {
         onCancel={() => setExitActOpen(false)}
       />
       <OfflineBar />
-    </div>
+    </WindowFrame>
   );
 }
 

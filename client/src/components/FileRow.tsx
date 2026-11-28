@@ -40,7 +40,7 @@ export function FileRowCells({ row, selectable, checkboxEl, copyButton, badge, a
         {/* 点击事件由行容器统一处理（避免冒泡双重 toggle），按钮仅承担样式与 title */}
         <button
           type="button"
-          className="min-w-0 truncate text-left text-ink hover:underline"
+          className="row-name min-w-0 text-left text-ink"
           title={node.name}
           tabIndex={-1}
         >
@@ -49,8 +49,8 @@ export function FileRowCells({ row, selectable, checkboxEl, copyButton, badge, a
         {copyButton && <span className="hidden md:inline-flex">{copyButton}</span>}
         {badge}
       </span>
-      {showSize && <span className="truncate px-2 text-right tabular-nums text-ink-dim">{formatBytes(node.size)}</span>}
-      {showTime && <span className="truncate px-2 tabular-nums text-ink-dim">{formatDate(node.updated_at)}</span>}
+      {showSize && <span className="row-meta truncate px-2 text-right">{formatBytes(node.size)}</span>}
+      {showTime && <span className="row-meta truncate px-2">{formatDate(node.updated_at)}</span>}
       {actionCell}
     </>
   );

@@ -235,11 +235,11 @@ export default function FileList({
   // 键盘焦点行 / 拖拽悬停行高亮（2px 主色）
   const rowCls = (i: number, n: Node) =>
     [
-      focusIndex === i ? "ring-2 ring-primary" : "",
+      focusIndex === i ? "ring-2 ring-[color:var(--accent)]/45" : "",
       dragOverId === n.id ? "ring-2 ring-primary" : "",
       selected.has(n.id) && selectable
-        ? "bg-ink/5 shadow-[inset_3px_0_0_var(--color-ink)] hover:bg-ink/10"
-        : "hover:bg-bg-sub/70",
+        ? "bg-[color:var(--selection-bg)] hover:bg-[color:var(--selection-bg)]"
+        : "hover:bg-[color:var(--state-hover)]",
     ]
       .filter(Boolean)
       .join(" ");
@@ -518,7 +518,7 @@ export default function FileList({
         data-node-id={n.id}
         tabIndex={-1}
         role="row"
-        className={`group absolute inset-x-0 top-0 rounded-md px-2 text-sm select-none [-webkit-touch-callout:none] ${rowCls(i, n)}`}
+        className={`group absolute inset-x-0 top-0 mx-1 rounded-[6px] px-2 text-sm select-none [-webkit-touch-callout:none] ${rowCls(i, n)}`}
         style={{ height: getRowHeight(), transform: `translateY(${top}px)`, ...gridStyle, ...dropHoverStyle(n) }}
         onClick={rowClick(n, i)}
         onDoubleClick={rowDoubleClick(n, i)}
@@ -571,7 +571,7 @@ export default function FileList({
             data-node-id={n.id}
             tabIndex={-1}
             role="row"
-            className={`group border-b border-line/60 text-sm select-none [-webkit-touch-callout:none] transition-colors ${rowCls(i, n)} ${animate ? "anim-item-in" : ""}`}
+            className={`group mx-1 my-px rounded-[6px] text-sm select-none [-webkit-touch-callout:none] transition-colors ${rowCls(i, n)} ${animate ? "anim-item-in" : ""}`}
             style={{ ...gridStyle, height: getRowHeight(), padding: "0 8px", ...dropHoverStyle(n) }}
             onClick={rowClick(n, i)}
             onDoubleClick={rowDoubleClick(n, i)}

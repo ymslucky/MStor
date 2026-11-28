@@ -270,7 +270,7 @@ test("keyboard: arrows move focus ring, Enter opens focused row", async () => {
   await screen.findByText("hello.txt");
   const container = screen.getByTestId("file-list-container");
   fireEvent.keyDown(container, { key: "ArrowDown" });
-  expect(screen.getByText("hello.txt").closest('[role="row"]')).toHaveClass("ring-2", "ring-primary");
+  expect(screen.getByText("hello.txt").closest('[role="row"]')?.className).toMatch(/ring-2.*ring-\[color:var\(--accent\)\]\/45/);
   // Enter 打开文件 → 预览弹层（含关闭按钮）
   fireEvent.keyDown(container, { key: "Enter" });
   expect(await screen.findByRole("button", { name: "关闭" })).toBeInTheDocument();
