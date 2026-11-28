@@ -83,6 +83,8 @@
 - 敏感值使用 Cloudflare secrets 或本地 `.dev.vars`。
 - 禁止提交密钥、生产日志、用户邮箱、文件名、分享 token。
 - `wrangler.jsonc` 中只允许非敏感配置。
+- 存储后端凭据（access key、service account 私钥、refresh token）以 AES-256-GCM 加密入库，主密钥只存在于 secret `STORAGE_ENC_KEY`；未配置主密钥时拒绝写入凭据。
+- 存储凭据与密文永不进入 API 响应、日志或审计 meta。
 - Access Bypass 路径仅限 `/s`、`/s/*`、`/api/s/*`、`/api/health`。
 - `predeploy` 的 Access 配置校验失败时必须阻断部署。
 

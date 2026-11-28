@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { addFavorite, listFavorites, listRecent, recordView, removeFavorite } from "../data/library";
 import { errors } from "../lib/errors";
+import { publicNodes } from "../lib/nodes";
 import { attachTag, createTag, deleteTag, detachTag, listNodeTags, listTagNodes, listTags, updateTag } from "../data/tags";
 
 // 收藏与最近访问：都是「当前空间 + 当前用户」维度，节点必须属于该空间
@@ -9,7 +10,7 @@ export const library = new Hono<AppEnv>();
 
 library.get("/favorites", async (c) => {
   const nodes = await listFavorites(c.env.DB, c.get("workspace").id, c.get("user").id);
-  return c.json({ nodes });
+  return c.json({ nodes: publicNodes(nodes) });
 });
 
 library.put("/favorites/:id", async (c) => {
@@ -24,7 +25,7 @@ library.delete("/favorites/:id", async (c) => {
 
 library.get("/recent", async (c) => {
   const nodes = await listRecent(c.env.DB, c.get("workspace").id, c.get("user").id);
-  return c.json({ nodes });
+  return c.json({ nodes: publicNodes(nodes) });
 });
 
 library.post("/views/:id", async (c) => {
@@ -66,7 +67,7 @@ library.get("/node-tags/:nodeId", async (c) => {
 
 library.get("/tags/:tagId/nodes", async (c) => {
   const nodes = await listTagNodes(c.env.DB, c.get("workspace").id, c.req.param("tagId"));
-  return c.json({ nodes });
+  return c.json({ nodes: publicNodes(nodes) });
 });
 
 library.put("/tags/:tagId/nodes/:nodeId", async (c) => {

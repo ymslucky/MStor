@@ -54,7 +54,9 @@ CREATE TABLE IF NOT EXISTS nodes (
   path TEXT NOT NULL DEFAULT '/',
   name TEXT NOT NULL,
   is_dir INTEGER NOT NULL CHECK (is_dir IN (0,1)),
-  r2_key TEXT,
+  r2_key TEXT,                                 -- 对象在其所属后端内的引用（S3/R2 为 key，Drive 为 file id）
+  backend_id TEXT,                             -- 对象级后端指针（ADR-0009）；NULL = 历史行，回退默认 R2 绑定
+  thumb_backend_id TEXT,                       -- 缩略图所在后端；NULL 表示与默认后端一致
   size INTEGER,
   mime TEXT,
   sha256 TEXT,
@@ -74,6 +76,7 @@ CREATE INDEX IF NOT EXISTS idx_nodes_name ON nodes(workspace_id, name) WHERE del
 CREATE INDEX IF NOT EXISTS idx_nodes_path ON nodes(workspace_id, path);
 CREATE INDEX IF NOT EXISTS idx_nodes_sha ON nodes(workspace_id, sha256);
 CREATE INDEX IF NOT EXISTS idx_nodes_r2key ON nodes(r2_key);
+CREATE INDEX IF NOT EXISTS idx_nodes_backend ON nodes(backend_id);
 CREATE INDEX IF NOT EXISTS idx_nodes_trash ON nodes(workspace_id, deleted_at) WHERE deleted_at IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_nodes_thumb ON nodes(workspace_id, thumb_key) WHERE thumb_key IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_nodes_dirs_tree ON nodes(workspace_id, path, name) WHERE is_dir = 1 AND deleted_at IS NULL AND name <> '';
@@ -136,6 +139,7 @@ CREATE TABLE IF NOT EXISTS uploads (
   mime TEXT,
   r2_key TEXT NOT NULL,
   r2_upload_id TEXT NOT NULL,
+  backend_id TEXT,                             -- 分片会话所在后端；complete 时写入节点指针
   idempotency_key TEXT,
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','completing','done','aborted')),
   created_at INTEGER NOT NULL,
@@ -278,9 +282,54 @@ CREATE TABLE IF NOT EXISTS settings (
 CREATE TABLE IF NOT EXISTS orphan_objects (
   r2_key TEXT PRIMARY KEY,
   workspace_id TEXT,
+  backend_id TEXT,                             -- 所属后端；NULL 表示默认 R2 绑定
   queued_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_orphan_queued ON orphan_objects(queued_at);
+CREATE INDEX IF NOT EXISTS idx_orphan_backend ON orphan_objects(backend_id);
+
+-- 存储挂载（ADR-0009）：任一时刻至多一行 is_active=1（部分唯一索引强制单实例挂载）
+CREATE TABLE IF NOT EXISTS storage_backends (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('r2','s3','gdrive')),
+  name TEXT NOT NULL,
+  config TEXT NOT NULL DEFAULT '{}',
+  secrets TEXT,                                -- AES-256-GCM 密文（lib/secrets.ts），主密钥在 Worker secret
+  is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0,1)),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_storage_backends_active ON storage_backends(is_active) WHERE is_active = 1;
+
+-- 存储迁移作业（ADR-0010）：游标式推进，不为每个对象物化一行
+CREATE TABLE IF NOT EXISTS storage_jobs (
+  id TEXT PRIMARY KEY,
+  source_backend_id TEXT NOT NULL,
+  target_backend_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','running','paused','cancelled','done','failed')),
+  total_objects INTEGER NOT NULL DEFAULT 0,
+  moved_objects INTEGER NOT NULL DEFAULT 0,
+  moved_bytes INTEGER NOT NULL DEFAULT 0,
+  failed_objects INTEGER NOT NULL DEFAULT 0,
+  cursor_created_at INTEGER,
+  cursor_id TEXT,
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  finished_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_storage_jobs_status ON storage_jobs(status, created_at);
+
+CREATE TABLE IF NOT EXISTS storage_job_failures (
+  job_id TEXT NOT NULL,
+  backend_id TEXT NOT NULL,
+  object_key TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  dead_at INTEGER,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (job_id, object_key)
+);
 
 -- 文件名检索：FTS5 trigram 子串匹配；external content 让 rowid 直连 nodes，触发器 O(1) 同步。
 -- 范围锁定为「仅文件名」（不做正文抽取）；目录名同样入索引（搜索文件夹是常态）。

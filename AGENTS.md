@@ -53,6 +53,7 @@ git status --short --branch
 | 文件 / 目录 / 回收站 | `docs/spec/DATA.md`、`docs/spec/ARCHITECTURE.md` | `docs/spec/PRODUCT.md` | `server/lib/nodes.ts`、`server/data/trash.ts`、`test/path.test.ts`、`test/trash*.test.ts` |
 | 上传 / 下载 | `docs/spec/API.md`、`docs/spec/DATA.md` | `docs/spec/TESTING.md` | `server/routes/uploads.ts`、`server/routes/files.ts`、`client/src/api/uploads.ts`、`test/uploads.test.ts` |
 | 分享 / 匿名访问 | `docs/spec/SECURITY.md`、`docs/spec/API.md` | `docs/spec/PRODUCT.md` | `server/routes/shares.ts`、`server/data/shares.ts`、`test/shares.test.ts` |
+| 存储 / 迁移 | `docs/spec/STORAGE.md` | `docs/decisions/DECISIONS.md`（ADR-0009/0010） | `server/storage/**`、`server/routes/storage.ts`、`test/storage.test.ts` |
 | 权限 / act-as | `docs/spec/SECURITY.md` | `docs/spec/API.md` | `server/middleware/access.ts`、`server/routes/me.ts`、`test/auth.test.ts`、`test/me.test.ts` |
 | schema / migration | `docs/spec/DATA.md` | `docs/spec/OPERATIONS.md` | `sql/schema.sql`、`migrations/**`、`scripts/validate-schema.mjs` |
 | 前端交互 / UI | `DESIGN.md` | `docs/spec/PRODUCT.md`、`docs/spec/TESTING.md` | `client/src/pages/**`、`client/src/components/**`、对应 `.test.tsx` |

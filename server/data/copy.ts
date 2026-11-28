@@ -12,6 +12,7 @@ interface CopyRow {
   name: string;
   is_dir: 0 | 1;
   r2_key: string | null;
+  backend_id: string | null;
   size: number | null;
   mime: string | null;
   sha256: string | null;
@@ -40,7 +41,7 @@ export async function copyNode(
 
   const { lo, hi } = subtreeRange(subtreePrefix(src));
   const { results: rows } = await db.prepare(
-    `SELECT id, parent_id, path, name, is_dir, r2_key, size, mime, sha256 FROM nodes
+    `SELECT id, parent_id, path, name, is_dir, r2_key, backend_id, size, mime, sha256 FROM nodes
      WHERE workspace_id = ?1 AND deleted_at IS NULL AND (id = ?2 OR (path >= ?3 AND path < ?4))
      ORDER BY path ASC`,
   ).bind(workspaceId, src.id, lo, hi).all<CopyRow>();
@@ -53,14 +54,14 @@ export async function copyNode(
   const rootParentPath = childPath(parent);
   const now = Date.now();
   const insert = db.prepare(
-    "INSERT INTO nodes (id, workspace_id, created_by, parent_id, path, name, is_dir, r2_key, size, mime, sha256, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?12)",
+    "INSERT INTO nodes (id, workspace_id, created_by, parent_id, path, name, is_dir, r2_key, backend_id, size, mime, sha256, created_at, updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?13)",
   );
   const mapping = new Map<string, { newId: string; newPath: string }>();
   const stmts: D1PreparedStatement[] = [];
 
   const newRootId = crypto.randomUUID();
   mapping.set(src.id, { newId: newRootId, newPath: rootParentPath });
-  stmts.push(insert.bind(newRootId, workspaceId, actorId, parent.id, rootParentPath, rootName, src.is_dir, src.r2_key, src.size, src.mime, src.sha256, now));
+  stmts.push(insert.bind(newRootId, workspaceId, actorId, parent.id, rootParentPath, rootName, src.is_dir, src.r2_key, src.backend_id, src.size, src.mime, src.sha256, now));
 
   for (const r of rows) {
     if (r.id === src.id) continue;
@@ -69,7 +70,7 @@ export async function copyNode(
     const newId = crypto.randomUUID();
     const newPath = `${parentMapping.newPath}${parentMapping.newId}/`;
     mapping.set(r.id, { newId, newPath });
-    stmts.push(insert.bind(newId, workspaceId, actorId, parentMapping.newId, newPath, r.name, r.is_dir, r.r2_key, r.size, r.mime, r.sha256, now));
+    stmts.push(insert.bind(newId, workspaceId, actorId, parentMapping.newId, newPath, r.name, r.is_dir, r.r2_key, r.backend_id, r.size, r.mime, r.sha256, now));
   }
 
   stmts.push(db.prepare("UPDATE workspaces SET used_bytes = used_bytes + ?1 WHERE id = ?2").bind(bytes, workspaceId));

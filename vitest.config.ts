@@ -24,6 +24,8 @@ export default defineWorkersConfig(async () => {
               R2_ACCESS_KEY_ID: "test-r2-key",
               R2_SECRET_ACCESS_KEY: "test-r2-secret",
               R2_ENDPOINT: "https://test-account.r2.cloudflarestorage.com/mstor",
+              // 存储凭据加密主密钥（32 字节 base64url）：仅供测试，生产用 wrangler secret 注入
+              STORAGE_ENC_KEY: "dGVzdC1zdG9yYWdlLWtleS0zMi1ieXRlcy1sb25nISE=",
               TEST_MIGRATIONS: migrations,
             },
           },

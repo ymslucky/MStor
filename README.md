@@ -58,6 +58,7 @@ scripts/              构建、校验、测试脚本
 | [数据规范](./docs/spec/DATA.md) | 表职责、不变量、迁移策略 |
 | [API 规范](./docs/spec/API.md) | 端点、认证、错误与兼容规则 |
 | [安全规范](./docs/spec/SECURITY.md) | Access、租户隔离、分享、审计、密钥 |
+| [存储规范](./docs/spec/STORAGE.md) | 存储抽象、后端挂载、迁移作业与能力矩阵 |
 | [测试规范](./docs/spec/TESTING.md) | 测试金字塔、必测场景、质量门禁 |
 | [运维规范](./docs/spec/OPERATIONS.md) | 配置、部署、备份、回滚、监控 |
 | [决策记录](./docs/decisions/DECISIONS.md) | 已拍板决策与替代方案 |

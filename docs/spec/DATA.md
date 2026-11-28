@@ -21,9 +21,9 @@
 
 ### 文件树
 
-- `nodes`：文件与目录统一元数据，物化路径、软删、R2 key、SHA-256、缩略图与媒体属性。
+- `nodes`：文件与目录统一元数据，物化路径、软删、对象引用（`r2_key`）与后端指针（`backend_id`）、SHA-256、缩略图与媒体属性。
 - `nodes_fts`：文件名/目录名 FTS5 trigram 索引，由触发器同步。
-- `uploads`：multipart / 断点续传 / 秒传会话。
+- `uploads`：multipart / 断点续传 / 秒传会话；`backend_id` 记录会话所在后端。
 - `file_versions`：版本管理预留，当前无产品功能。
 - `operations`：移动/改名短期撤销载荷。
 
@@ -46,7 +46,9 @@
 - `audit_events`：动作级审计。
 - `storage_stats`：四分项解释统计。
 - `settings`：全局动态配置。
-- `orphan_objects`：R2 延迟物理删除队列。
+- `orphan_objects`：延迟物理删除队列（带 `backend_id`，按后端分组清扫）。
+- `storage_backends`：挂载的存储后端（凭据加密），`is_active` 部分唯一索引保证单实例挂载。
+- `storage_jobs` / `storage_job_failures`：迁移作业与失败项（ADR-0010）。
 
 ## 3. 关键不变量
 
@@ -59,9 +61,11 @@
 7. 分享最大下载次数扣减必须原子且不能为负。
 8. 软删节点不得出现在正常列表、目录树、收藏、最近访问与搜索结果。
 9. FTS 搜索必须 join `nodes` 并过滤 `deleted_at IS NULL`。
-10. 删除 workspace 时 `nodes` 不级联，防止 R2 对象静默失去引用。
-11. R2 物理删除必须经过 `orphan_objects` 延迟复查。
+10. 删除 workspace 时 `nodes` 不级联，防止对象静默失去引用。
+11. 对象物理删除必须经过 `orphan_objects` 延迟复查。
 12. `sql/schema.sql` 与全部 migration 最终态必须对象级等价。
+13. 对象读取必须按 `nodes.backend_id` 路由到对应 provider；`NULL` 回退默认 R2 绑定。
+14. 迁移中同一 `(backend_id, object_key)` 的指针切换在单个 D1 batch 内完成，不存在半切换状态。
 
 ## 4. 标识与时间
 
@@ -102,8 +106,10 @@ wrangler d1 migrations apply
 | 审计事件 | 由全局设置控制写入；历史事件不删除 |
 | 回收站 | 全局保留天数，cron 清理 |
 | 分享尝试 / 会话 | 短窗口自动清理 |
+| 分享下载明细 | 保留 30 天后清理 |
+| 移动/改名撤销载荷 | 过期 1 天后清理 |
 | 过期上传 | scheduled 任务中止/清理 |
-| 孤儿 R2 对象 | 延迟复查后清理 |
+| 孤儿对象 | 延迟复查后清理（保留 1 小时宽限） |
 
 生产当前需要治理的配置风险见 `docs/spec/OPERATIONS.md`。数据保留要求若外部合规变化，必须更新本节与 ADR。
 

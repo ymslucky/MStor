@@ -96,6 +96,18 @@ export async function listChildren(db: D1Database, workspaceId: string, parentId
   return results;
 }
 
+/** 对外序列化：节点内部字段（对象 key、后端指针）属于存储实现细节，用户无感知（ADR-0009） */
+export type PublicNode = Omit<NodeRow, "r2_key" | "backend_id" | "thumb_backend_id">;
+
+export function publicNode(node: NodeRow): PublicNode {
+  const { r2_key: _key, backend_id: _backend, thumb_backend_id: _thumbBackend, ...rest } = node;
+  return rest;
+}
+
+export function publicNodes(nodes: NodeRow[]): PublicNode[] {
+  return nodes.map(publicNode);
+}
+
 export async function breadcrumb(db: D1Database, workspaceId: string, dirId: string): Promise<NodeRow[]> {
   // 物化路径直接给出祖先 id 链：两次 O(1) 索引查询替代递归 CTE
   const node = await getNode(db, workspaceId, dirId);

@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { randomId } from "../lib/crypto";
 import { errors, HttpError } from "../lib/errors";
-import { assertQuota, adjustUsedBytes, breadcrumb, childPath, getNode, listChildren, moveNode, resolveParent, uniqueName, validateNodeName } from "../lib/nodes";
+import { assertQuota, adjustUsedBytes, breadcrumb, childPath, getNode, listChildren, moveNode, publicNodes, resolveParent, uniqueName, validateNodeName } from "../lib/nodes";
 import { serveObject } from "../lib/serve";
 import { isUniqueViolation } from "../lib/sql";
 import { assertGlobalBudget, notifyIfStorageLevelHigh, recomputeStorageStats, storageDeltaStmt } from "../data/storage";
@@ -11,6 +11,7 @@ import { getThumb, putThumb } from "../data/thumbs";
 import { recordMoveUndo, undoOperation } from "../data/operations";
 import { moveMany, permanentDeleteMany, softDeleteMany, softDeleteNode, parseIds } from "../data/trash";
 import { recordAudit } from "../lib/audit";
+import { activeBackend } from "../storage/registry";
 
 export const files = new Hono<AppEnv>();
 
@@ -23,7 +24,7 @@ files.get("/", async (c) => {
     listChildren(c.env.DB, c.get("workspace").id, root.id),
     parentId === "" ? Promise.resolve([]) : breadcrumb(c.env.DB, c.get("workspace").id, parentId),
   ]);
-  return c.json({ nodes, breadcrumb: crumbs, rootId: root.id });
+  return c.json({ nodes: publicNodes(nodes), breadcrumb: crumbs, rootId: root.id });
 });
 
 files.patch("/:id", async (c) => {
@@ -139,29 +140,31 @@ files.put("/upload", async (c) => {
   const sha256 = c.req.header("x-file-sha256");
   const normalizedSha = sha256 && /^[0-9a-f]{64}$/i.test(sha256) ? sha256.toLowerCase() : null;
   const parentPath = childPath(parent);
+  const backend = await activeBackend(c.env);
   if (normalizedSha) {
-    // 与 /instant 同款 owner 隔离：跨用户按 hash 领取 = 知道 hash 即可获得内容
+    // 与 /instant 同款 owner 隔离：跨用户按 hash 领取 = 知道 hash 即可获得内容；
+    // 去重限定在同一后端内（ADR-0009），跨后端不做 hash 领取
     const hit = await c.env.DB.prepare(
-      "SELECT r2_key FROM nodes WHERE workspace_id = ?1 AND sha256 = ?2 AND size = ?3 AND deleted_at IS NULL AND is_dir = 0 LIMIT 1"
-    ).bind(c.get("workspace").id, normalizedSha, len).first<{ r2_key: string }>();
+      "SELECT r2_key FROM nodes WHERE workspace_id = ?1 AND sha256 = ?2 AND size = ?3 AND COALESCE(backend_id,'r2') = ?4 AND deleted_at IS NULL AND is_dir = 0 LIMIT 1"
+    ).bind(c.get("workspace").id, normalizedSha, len, backend.id).first<{ r2_key: string }>();
     if (hit) {
       // 秒传命中：size 由既有节点保证真实（非客户端声明），据此校验配额
       await assertGlobalBudget(c.env, len);
       await assertQuota(c.env.DB, c.get("workspace").id, len, Number(c.env.DEFAULT_QUOTA_BYTES));
       const id = randomId();
       const insertDup = c.env.DB.prepare(
-        "INSERT INTO nodes (id, workspace_id, parent_id, path, name, is_dir, r2_key, size, mime, sha256, created_at, updated_at, deleted_at) VALUES (?1,?2,?3,?4,?5,0,?6,?7,?8,?9,?10,?10,NULL)"
+        "INSERT INTO nodes (id, workspace_id, parent_id, path, name, is_dir, r2_key, backend_id, size, mime, sha256, created_at, updated_at, deleted_at) VALUES (?1,?2,?3,?4,?5,0,?6,?7,?8,?9,?10,?11,?11,NULL)"
       );
       try {
-        await insertDup.bind(id, c.get("workspace").id, parent.id, parentPath, finalName, hit.r2_key, len, mime, normalizedSha, now).run();
+        await insertDup.bind(id, c.get("workspace").id, parent.id, parentPath, finalName, hit.r2_key, backend.id, len, mime, normalizedSha, now).run();
       } catch (e) {
         if (!isUniqueViolation(e)) throw e;
         finalName = await uniqueName(c.env.DB, c.get("workspace").id, parent.id, name);
-        await insertDup.bind(id, c.get("workspace").id, parent.id, parentPath, finalName, hit.r2_key, len, mime, normalizedSha, now).run();
+        await insertDup.bind(id, c.get("workspace").id, parent.id, parentPath, finalName, hit.r2_key, backend.id, len, mime, normalizedSha, now).run();
       }
       await adjustUsedBytes(c.env.DB, c.get("workspace").id, len);
       await storageDeltaStmt(c.env.DB, c.get("workspace").id, { active: len }).run();
-    await notifyIfStorageLevelHigh(c.env, c.get("workspace").id);
+      await notifyIfStorageLevelHigh(c.env, c.get("workspace").id);
       return c.json({ id, name: finalName, size: len, deduplicated: true }, 201);
     }
   }
@@ -169,31 +172,33 @@ files.put("/upload", async (c) => {
   const key = `${c.get("workspace").id}/${id}`;
   const body = c.req.raw.body;
   if (!body) throw errors.badRequest("缺少请求体");
-  const obj = await c.env.BUCKET.put(key, body, { httpMetadata: { contentType: mime } });
-  // 硬校验：以 R2 实际对象大小为准（Content-Length 可被客户端伪造/省略，仅作预检）
+  // 已知长度时透传给 provider（S3/Drive 需要 content-length 才能流式直传）
+  const declaredLen = lenHeader !== undefined && Number.isFinite(len) && len >= 0 ? len : undefined;
+  const obj = await backend.provider.put(key, body, { contentType: mime, contentLength: declaredLen });
+  // 硬校验：以 provider 实际写入大小为准（Content-Length 可被客户端伪造/省略，仅作预检）
   if (obj.size > limit) {
     // 超限回滚：删对象 + 回收随机 key（不占目录名），避免绕过上限
-    await c.env.BUCKET.delete(key);
+    await backend.provider.remove([obj.key]).catch(() => undefined);
     throw errors.badRequest(limitMsg);
   }
   // 对象已写入但尚未登记 nodes：其后任何失败（配额拒绝 / 插入异常）都必须回滚对象，
-  // 否则 R2 里会留下无任何行引用、也不在 orphan_objects 里的永久孤儿（配额拒绝可反复触发）
+  // 否则存储里会留下无任何行引用、也不在 orphan_objects 里的永久孤儿（配额拒绝可反复触发）
   const insert = c.env.DB.prepare(
-    "INSERT INTO nodes (id, workspace_id, parent_id, path, name, is_dir, r2_key, size, mime, sha256, created_at, updated_at, deleted_at) VALUES (?1,?2,?3,?4,?5,0,?6,?7,?8,?9,?10,?10,NULL)"
+    "INSERT INTO nodes (id, workspace_id, parent_id, path, name, is_dir, r2_key, backend_id, size, mime, sha256, created_at, updated_at, deleted_at) VALUES (?1,?2,?3,?4,?5,0,?6,?7,?8,?9,?10,?11,?11,NULL)"
   );
   try {
     await assertGlobalBudget(c.env, obj.size);
     await assertQuota(c.env.DB, c.get("workspace").id, obj.size, Number(c.env.DEFAULT_QUOTA_BYTES));
     try {
-      await insert.bind(id, c.get("workspace").id, parent.id, parentPath, finalName, key, obj.size, mime, normalizedSha, now).run();
+      await insert.bind(id, c.get("workspace").id, parent.id, parentPath, finalName, obj.key, backend.id, obj.size, mime, normalizedSha, now).run();
     } catch (e) {
-      // uniqueName 与 INSERT 之间并发同名撞唯一索引：换名重试一次（R2 key 随机，无需重传）
+      // uniqueName 与 INSERT 之间并发同名撞唯一索引：换名重试一次（存储 key 随机，无需重传）
       if (!isUniqueViolation(e)) throw e;
       finalName = await uniqueName(c.env.DB, c.get("workspace").id, parent.id, name);
-      await insert.bind(id, c.get("workspace").id, parent.id, parentPath, finalName, key, obj.size, mime, normalizedSha, now).run();
+      await insert.bind(id, c.get("workspace").id, parent.id, parentPath, finalName, obj.key, backend.id, obj.size, mime, normalizedSha, now).run();
     }
   } catch (e) {
-    await c.env.BUCKET.delete(key).catch(() => {});
+    await backend.provider.remove([obj.key]).catch(() => {});
     throw e;
   }
   await adjustUsedBytes(c.env.DB, c.get("workspace").id, obj.size);
@@ -234,10 +239,12 @@ files.post("/instant", async (c) => {
     : "application/octet-stream";
   const parent = await resolveParent(c.env.DB, c.get("workspace").id, parentId);
   if (!parent || !parent.is_dir) throw errors.notFound();
-  // 秒传仅限同一用户内去重：跨用户按 hash 领取他人对象 = 知道 hash 即可获得内容（hash 非持有性证明），业界无此先例
+  // 秒传仅限同一用户内去重：跨用户按 hash 领取他人对象 = 知道 hash 即可获得内容（hash 非持有性证明），业界无此先例；
+  // 且限定在同一后端内（ADR-0009），跨后端不做 hash 领取
+  const backend = await activeBackend(c.env);
   const hit = await c.env.DB.prepare(
-    "SELECT r2_key FROM nodes WHERE workspace_id = ?1 AND sha256 = ?2 AND size = ?3 AND deleted_at IS NULL AND is_dir = 0 LIMIT 1"
-  ).bind(c.get("workspace").id, sha256.toLowerCase(), size).first<{ r2_key: string }>();
+    "SELECT r2_key FROM nodes WHERE workspace_id = ?1 AND sha256 = ?2 AND size = ?3 AND COALESCE(backend_id,'r2') = ?4 AND deleted_at IS NULL AND is_dir = 0 LIMIT 1"
+  ).bind(c.get("workspace").id, sha256.toLowerCase(), size, backend.id).first<{ r2_key: string }>();
   if (!hit) throw new HttpError(404, "NO_DEDUP", "无相同内容文件");
   await assertGlobalBudget(c.env, size);
   await assertQuota(c.env.DB, c.get("workspace").id, size, Number(c.env.DEFAULT_QUOTA_BYTES));
@@ -245,18 +252,18 @@ files.post("/instant", async (c) => {
   const now = Date.now();
   let finalName = await uniqueName(c.env.DB, c.get("workspace").id, parent.id, safeName);
   const insert = c.env.DB.prepare(
-    "INSERT INTO nodes (id, workspace_id, parent_id, path, name, is_dir, r2_key, size, mime, sha256, created_at, updated_at, deleted_at) VALUES (?1,?2,?3,?4,?5,0,?6,?7,?8,?9,?10,?10,NULL)"
+    "INSERT INTO nodes (id, workspace_id, parent_id, path, name, is_dir, r2_key, backend_id, size, mime, sha256, created_at, updated_at, deleted_at) VALUES (?1,?2,?3,?4,?5,0,?6,?7,?8,?9,?10,?11,?11,NULL)"
   );
   try {
-    await insert.bind(id, c.get("workspace").id, parent.id, childPath(parent), finalName, hit.r2_key, size, safeMime, sha256.toLowerCase(), now).run();
+    await insert.bind(id, c.get("workspace").id, parent.id, childPath(parent), finalName, hit.r2_key, backend.id, size, safeMime, sha256.toLowerCase(), now).run();
   } catch (e) {
     if (!isUniqueViolation(e)) throw e;
     finalName = await uniqueName(c.env.DB, c.get("workspace").id, parent.id, safeName);
-    await insert.bind(id, c.get("workspace").id, parent.id, childPath(parent), finalName, hit.r2_key, size, safeMime, sha256.toLowerCase(), now).run();
+    await insert.bind(id, c.get("workspace").id, parent.id, childPath(parent), finalName, hit.r2_key, backend.id, size, safeMime, sha256.toLowerCase(), now).run();
   }
   await adjustUsedBytes(c.env.DB, c.get("workspace").id, size);
   await storageDeltaStmt(c.env.DB, c.get("workspace").id, { active: size }).run();
-    await notifyIfStorageLevelHigh(c.env, c.get("workspace").id);
+  await notifyIfStorageLevelHigh(c.env, c.get("workspace").id);
   return c.json({ id, name: finalName, size, deduplicated: true }, 201);
 });
 

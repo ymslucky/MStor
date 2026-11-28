@@ -3,6 +3,8 @@ import type { AppEnv } from "../env";
 import { permanentDeleteMany, permanentDeleteNode, parseIds, restoreTrashNode } from "../data/trash";
 import { recomputeStorageStats } from "../data/storage";
 import { recordAudit } from "../lib/audit";
+import { publicNodes } from "../lib/nodes";
+import type { NodeRow } from "../types";
 
 // 回收站路由层：只做解析/序列化，业务函数在 data/trash（原先从这里导出，被 files/shares 反向 import）
 export const trash = new Hono<AppEnv>();
@@ -11,7 +13,7 @@ trash.get("/", async (c) => {
   const { results } = await c.env.DB.prepare(
     "SELECT * FROM nodes WHERE workspace_id = ?1 AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 500"
   ).bind(c.get("workspace").id).all();
-  return c.json({ nodes: results });
+  return c.json({ nodes: publicNodes(results as unknown as NodeRow[]) });
 });
 
 trash.post("/batch-restore", async (c) => {

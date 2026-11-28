@@ -6,6 +6,8 @@ import { chunk, DIRS_PER_STMT, NODES_PK_INDEX, isUniqueViolation, jsonList, json
 import { recomputeStorageStatsStmt } from "./storage";
 import type { NodeRow } from "../types";
 import { getSetting } from "../lib/settings";
+import { resolveBackend } from "../storage/registry";
+import { DEFAULT_BACKEND_ID } from "../storage/types";
 
 /** 子树内待变更的文件 size 总和：phase='soft' 统计未删除的（软删扣减用），phase='restore' 统计已删除的（还原加回用）。
  * 物化路径范围扫描（含自身）替代递归 CTE。 */
@@ -39,8 +41,9 @@ export async function permanentDeleteNode(env: Env, workspaceId: string, id: str
   await permanentDeleteMany(env, workspaceId, [id]);
 }
 
-/** 多根集合式彻底删除：物化路径前缀扫描取所有根的子树闭包（id + r2_key），
- * 批量删行后并行按引用计数清 R2。比逐个 permanentDeleteNode 少一个数量级的 D1 往返。 */
+/** 多根集合式彻底删除：物化路径前缀扫描取所有根的子树闭包（id + 对象引用），
+ * 批量删行后并行按引用计数清对象。比逐个 permanentDeleteNode 少一个数量级的 D1 往返。
+ * 对象引用按「后端分组」收集（ADR-0009）：文件对象与缩略图各自登记到所属后端。 */
 export async function permanentDeleteMany(env: Env, workspaceId: string, ids: string[]): Promise<number> {
   if (!ids.length) return 0;
   // 校验：只处理回收站内的根（owner 过滤在 SQL 内，不再拉回 JS 过滤）
@@ -51,7 +54,7 @@ export async function permanentDeleteMany(env: Env, workspaceId: string, ids: st
   // 闭包：自身 id（json_each 单参数）+ 目录区间（每条目录 2 参数），全部读取合并成一次 batch
   const selects: D1PreparedStatement[] = [
     env.DB.prepare(
-      `SELECT id, r2_key FROM nodes INDEXED BY ${NODES_PK_INDEX} WHERE workspace_id = ?1 AND id IN ${jsonSet()}`
+      `SELECT id, r2_key, thumb_key, backend_id, thumb_backend_id FROM nodes INDEXED BY ${NODES_PK_INDEX} WHERE workspace_id = ?1 AND id IN ${jsonSet()}`
     ).bind(workspaceId, jsonList(roots.map((r) => r.id))),
   ];
   for (const part of chunk(roots.filter((r) => r.is_dir), DIRS_PER_STMT)) {
@@ -61,21 +64,30 @@ export async function permanentDeleteMany(env: Env, workspaceId: string, ids: st
     });
     const clause = `id IN ${jsonSet()} OR ${part.map(() => "(path >= ? AND path < ?)").join(" OR ")}`;
     selects.push(
-      env.DB.prepare(`SELECT id, r2_key FROM nodes WHERE workspace_id = ?1 AND (${clause})`)
+      env.DB.prepare(`SELECT id, r2_key, thumb_key, backend_id, thumb_backend_id FROM nodes WHERE workspace_id = ?1 AND (${clause})`)
         .bind(workspaceId, jsonList(part.map((d) => d.id)), ...ranges),
     );
   }
   const readResults = await env.DB.batch(selects);
   const all: string[] = [];
-  const r2Keys = new Set<string>();
+  // 后端 id → 待清理对象引用集合（文件对象 + 缩略图）
+  const byBackend = new Map<string, Set<string>>();
+  const queueKeys = (backendId: string | null, key: string | null) => {
+    if (!key) return;
+    const id = backendId ?? DEFAULT_BACKEND_ID;
+    const set = byBackend.get(id) ?? new Set<string>();
+    set.add(key);
+    byBackend.set(id, set);
+  };
   for (const result of readResults) {
-    for (const row of result.results as { id: string; r2_key: string | null }[]) {
+    for (const row of result.results as { id: string; r2_key: string | null; thumb_key: string | null; backend_id: string | null; thumb_backend_id: string | null }[]) {
       all.push(row.id);
-      if (row.r2_key) r2Keys.add(row.r2_key);
+      queueKeys(row.backend_id, row.r2_key);
+      queueKeys(row.thumb_backend_id, row.thumb_key);
     }
   }
   // 删行 + 孤儿登记：同一个 batch（一次往返、原子）。
-  // R2 清理仍交给定时任务「延迟 + 二次引用检查」：并发秒传可能已按 sha256 查到该 key 但尚未插行，
+  // 存储清理仍交给定时任务「延迟 + 二次引用检查」：并发秒传可能已按 sha256 查到该 key 但尚未插行，
   // 此刻直接删对象会留下悬空引用（TOCTOU），所以这里只登记候选 key。
   const now = Date.now();
   const writes: D1PreparedStatement[] = [];
@@ -86,11 +98,12 @@ export async function permanentDeleteMany(env: Env, workspaceId: string, ids: st
       env.DB.prepare(`DELETE FROM nodes WHERE id IN ${jsonSet()}`).bind(partJson),
     );
   }
-  if (r2Keys.size) {
-    for (const part of chunk([...r2Keys], 5000)) {
+  for (const [backendId, keys] of byBackend) {
+    for (const part of chunk([...keys], 5000)) {
       writes.push(
-        env.DB.prepare("INSERT OR REPLACE INTO orphan_objects (r2_key, queued_at) SELECT value, ? FROM json_each(?)")
-          .bind(now, jsonList(part)),
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO orphan_objects (r2_key, workspace_id, backend_id, queued_at) SELECT value, ?2, ?3, ?4 FROM json_each(?1)",
+        ).bind(jsonList(part), workspaceId, backendId, now),
       );
     }
   }
@@ -101,23 +114,44 @@ export async function permanentDeleteMany(env: Env, workspaceId: string, ids: st
 /** 孤儿对象清扫宽限期：登记后延迟复查引用，避开并发秒传「查到 key 后才插行」的 TOCTOU 窗口 */
 export const ORPHAN_GRACE_MS = 60 * 60 * 1000;
 
-/** 定时清扫孤儿 R2 对象：宽限期后复查仍无任何节点引用才删除，有引用的仅出队。
+/** 定时清扫孤儿对象：宽限期后复查仍无任何节点引用才删除，有引用的仅出队。
+ * 按后端分组执行（ADR-0009）：不同 provider 的删除 API 不同，且不能把 A 后端的 key 交给 B 删除。
  * 返回实际删除的对象数；graceMs 可注入（测试传 0 立即清扫）。 */
 export async function sweepOrphanObjects(env: Env, graceMs: number = ORPHAN_GRACE_MS): Promise<number> {
   const cutoff = Date.now() - graceMs;
   // 一条查询同时取出待清扫 key 与引用计数（原实现是 per-key 两条语句，500 个 key 就是约 1000 条）
   const { results } = await env.DB.prepare(`
-    SELECT o.r2_key, (SELECT COUNT(*) FROM nodes n WHERE n.r2_key = o.r2_key) AS refs
+    SELECT o.r2_key, o.backend_id,
+           (SELECT COUNT(*) FROM nodes n
+             WHERE (n.r2_key = o.r2_key AND COALESCE(n.backend_id,'r2') = COALESCE(o.backend_id,'r2'))
+                OR (n.thumb_key = o.r2_key AND COALESCE(n.thumb_backend_id,'r2') = COALESCE(o.backend_id,'r2'))) AS refs
     FROM orphan_objects o WHERE o.queued_at < ?1 LIMIT 500
-  `).bind(cutoff).all<{ r2_key: string; refs: number }>();
+  `).bind(cutoff).all<{ r2_key: string; backend_id: string | null; refs: number }>();
   if (!results.length) return 0;
-  const dead = results.filter((r) => r.refs === 0).map((r) => r.r2_key);
-  // R2 侧一次批量删除（≤1000 key/次）
-  if (dead.length) await env.BUCKET.delete(dead);
+  const deadByBackend = new Map<string, string[]>();
+  for (const row of results) {
+    if (row.refs !== 0) continue;
+    const id = row.backend_id ?? DEFAULT_BACKEND_ID;
+    const list = deadByBackend.get(id) ?? [];
+    list.push(row.r2_key);
+    deadByBackend.set(id, list);
+  }
+  let removed = 0;
+  for (const [backendId, keys] of deadByBackend) {
+    try {
+      const { provider } = await resolveBackend(env as never, backendId);
+      // 各 provider 单次删除上限不同：R2 binding ≤1000，Drive 逐条；统一按 100 分片，兼顾子请求预算
+      for (const part of chunk(keys, 100)) await provider.remove(part);
+      removed += keys.length;
+    } catch (e) {
+      // 后端不可用：本轮跳过，保留队列（下一轮重试），不影响其他后端的清扫
+      console.warn("sweepOrphanObjects: 后端删除失败", backendId, e);
+    }
+  }
   // 出队：处理过的 key 全部出队（有引用的说明已被复用，无需继续跟踪），一条语句
   await env.DB.prepare(`DELETE FROM orphan_objects WHERE r2_key IN ${jsonSet()}`)
     .bind(jsonList(results.map((r) => r.r2_key))).run();
-  return dead.length;
+  return removed;
 }
 
 /** 多根集合式软删除：物化路径范围扫描 + 一条 UPDATE 原子标记（排除根目录哨兵行），

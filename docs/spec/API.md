@@ -121,6 +121,22 @@ Admin act-as：
 - `PUT /api/library/tags/:tagId/nodes/:nodeId`
 - `DELETE /api/library/tags/:tagId/nodes/:nodeId`
 
+### 存储管理（管理员）
+
+- `GET /api/me/admin/storage`
+- `POST /api/me/admin/storage/backends`
+- `PATCH /api/me/admin/storage/backends/:id`
+- `DELETE /api/me/admin/storage/backends/:id`
+- `POST /api/me/admin/storage/backends/:id/activate`
+- `POST /api/me/admin/storage/backends/:id/test`
+- `POST /api/me/admin/storage/jobs`
+- `GET /api/me/admin/storage/jobs`
+- `GET /api/me/admin/storage/jobs/:id`
+- `POST /api/me/admin/storage/jobs/:id/run`
+- `POST /api/me/admin/storage/jobs/:id/cancel`
+
+端点语义、能力矩阵与失败码见 `docs/spec/STORAGE.md`。节点响应不包含 `r2_key` / `backend_id` / `thumb_backend_id`（存储细节对用户不可见）。
+
 ### 通知
 
 - `GET /api/notifications`

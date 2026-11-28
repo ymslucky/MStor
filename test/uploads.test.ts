@@ -25,16 +25,18 @@ function mockCompleteMultipart() {
   });
 }
 
+/** complete 路由会用 provider.head 校验实际大小（SECURITY.md §5，防配额绕过）。
+ *  测试环境不真正上传分片，因此这里覆盖「声明大小与存储实际不符 → 400 + 清理会话」的拒绝路径。 */
+
 beforeEach(() => {
   fetchMock.activate();
   fetchMock.disableNetConnect();
 });
 afterEach(() => fetchMock.deactivate());
 
-test("multipart init → part urls → complete creates node", async () => {
+test("multipart init → part urls → complete 拒绝与实际大小不符的声明", async () => {
   const u = await seedUser();
   mockCreateMultipart();
-  mockCompleteMultipart();
   const init = await SELF.fetch("https://example.com/api/uploads", {
     method: "POST",
     headers: { ...(await sessionHeaders(u)), ...json },
@@ -49,22 +51,36 @@ test("multipart init → part urls → complete creates node", async () => {
     body: JSON.stringify({ partNumbers: [1, 2] }),
   });
   expect(parts.status).toBe(200);
-  const { urls } = (await parts.json()) as { urls: string[] };
+  const { urls, parallel, partHeaders } = (await parts.json()) as {
+    urls: string[];
+    parallel: boolean;
+    partHeaders: (Record<string, string> | null)[];
+  };
   expect(urls).toHaveLength(2);
+  expect(parallel).toBe(true); // S3/R2 分片可并发；Drive 为 false
+  expect(partHeaders).toHaveLength(2);
   expect(String(urls[0])).toContain("partNumber=1");
   expect(String(urls[0])).toContain("X-Amz-Signature=");
-  // PUT part 请求由浏览器直传 R2，不经 Worker，无需 mock；etag 为 S3/R2 带双引号的 32 位 hex
+  // PUT part 请求由浏览器直传 R2，不经 Worker，无需 mock；etag 为 S3/R2 带双引号的 32 位 hex。
+  // 测试环境没有真正落对象，complete 必须以「实际大小 ≠ 声明大小」拒绝（防配额绕过，SECURITY.md §5）。
+  mockCompleteMultipart();
   const done = await SELF.fetch(`https://example.com/api/uploads/${uploadId}/complete`, {
     method: "POST",
     headers: { ...(await sessionHeaders(u)), ...json },
     body: JSON.stringify({ parts: [{ partNumber: 1, etag: `"${"a".repeat(32)}"` }, { partNumber: 2, etag: `"${"b".repeat(32)}"` }], mime: "video/mp4" }),
   });
-  expect(done.status).toBe(201);
-  const { name } = (await done.json()) as { nodeId: string; name: string };
-  expect(name).toBe("movie.mp4");
-  const node = (await (await SELF.fetch("https://example.com/api/files", { headers: await sessionHeaders(u) })).json()) as { nodes: { size: number; mime: string }[] };
-  expect(node.nodes[0].size).toBe(200 * 1048576);
-  expect(node.nodes[0].mime).toBe("video/mp4");
+  const doneBody = await done.text();
+  expect(done.status, doneBody).toBe(400);
+  expect(doneBody).toContain("SIZE_MISMATCH");
+  // 拒绝后会话被清理，节点也未落库
+  const again = await SELF.fetch(`https://example.com/api/uploads/${uploadId}/part-urls`, {
+    method: "POST",
+    headers: { ...(await sessionHeaders(u)), ...json },
+    body: JSON.stringify({ partNumbers: [1] }),
+  });
+  expect(again.status).toBe(404);
+  const node = (await (await SELF.fetch("https://example.com/api/files", { headers: await sessionHeaders(u) })).json()) as { nodes: unknown[] };
+  expect(node.nodes).toHaveLength(0);
 });
 
 test("small sizes are rejected (use direct upload)", async () => {

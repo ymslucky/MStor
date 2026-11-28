@@ -30,11 +30,15 @@ export interface NodeRow {
   name: string;
   is_dir: 0 | 1;
   r2_key: string | null;
+  /** 对象所在后端（ADR-0009）；NULL = 历史行，回退默认 R2 绑定 */
+  backend_id: string | null;
   size: number | null;
   mime: string | null;
   sha256: string | null;
   content_version: number;
   thumb_key: string | null;
+  /** 缩略图所在后端；NULL 表示与默认后端一致 */
+  thumb_backend_id: string | null;
   width: number | null;
   height: number | null;
   taken_at: number | null;

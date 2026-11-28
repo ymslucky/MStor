@@ -38,6 +38,7 @@ server/index.ts        应用装配、路由挂载、scheduled 入口
 server/middleware      Access、admin、workspace 上下文
 server/routes          HTTP 路由
 server/data            面向业务的 D1/R2 用例
+server/storage         存储抽象：provider 接口、R2/S3/Drive 适配器、注册表、迁移作业
 server/lib             节点、SQL、错误、审计、日志、设置等基础能力
 ```
 
@@ -54,6 +55,7 @@ routes → data/application → lib/domain → D1/R2 adapter
 3. 权限判断必须在进入业务写操作前完成。
 4. 跨模块数据访问只能通过明确函数，不允许绕过 workspace 隔离。
 5. 高风险 D1 写操作优先与审计语句进入同一 batch。
+6. 对象读写只能经 `server/storage` 的 provider 接口，禁止直接引用 `env.BUCKET` 或拼 S3 请求（ADR-0009）。
 
 现有 route 内 SQL 是待重构债务，不允许继续扩大。
 
@@ -123,11 +125,13 @@ client/src/lib        纯工具
 当前 scheduled 任务：
 
 - 清理过期回收站；
-- 清扫孤儿 R2 对象；
+- 清扫孤儿 R2 对象（按后端分组）；
 - 中止过期上传；
 - 清理分享提取码尝试；
 - 清理过期分享会话；
-- 校准 workspace `used_bytes`。
+- 校准 workspace `used_bytes`；
+- 推进存储迁移作业（ADR-0010）；
+- 清理 `operations` 与 `share_downloads` 流水。
 
 架构要求：
 

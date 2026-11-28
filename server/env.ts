@@ -20,6 +20,8 @@ export type Env = {
   DEFAULT_QUOTA_BYTES: string;
   SMALL_FILE_LIMIT: string;
   TRASH_RETENTION_DAYS: string;
+  /** 存储凭据加密主密钥（base64 32 字节）；缺省时拒绝写入任何后端 secrets（STORAGE.md §4） */
+  STORAGE_ENC_KEY?: string;
 };
 
 export type AppEnv = {

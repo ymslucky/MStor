@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { NODES_PK_INDEX, jsonList, jsonSet } from "../lib/sql";
+import { publicNode } from "../lib/nodes";
+import type { NodeRow } from "../types";
 
 /** 文件名检索：只索引文件名，服务端过滤/排序/分页，不做正文检索 */
 export const search = new Hono<AppEnv>();
@@ -76,7 +78,8 @@ search.get("/", async (c) => {
 
   const { results } = await c.env.DB.prepare(sql).bind(...binds).all<Record<string, unknown>>();
   const hasMore = results.length > limit;
-  const page = hasMore ? results.slice(0, limit) : results;
+  const raw = hasMore ? results.slice(0, limit) : results;
+  const page = raw.map((r) => publicNode(r as unknown as NodeRow));
 
   // 面包屑：物化路径给出祖先 id 链，一次反查全部祖先名后 JS 拼装
   const ancestorIds = new Set<string>();

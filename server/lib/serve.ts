@@ -2,10 +2,12 @@ import type { Context } from "hono";
 import type { AppEnv } from "../env";
 import { HttpError, errors } from "./errors";
 import type { NodeRow } from "../types";
+import { resolveBackend } from "../storage/registry";
 
 // 上传 mime 完全由客户端控制：内联 text/html 等会造成存储型 XSS，强制 attachment
 const UNSAFE_INLINE = ["text/html", "image/svg+xml", "application/xhtml+xml"];
 
+/** 内容下发：对象可能位于任意已挂载后端，按节点上的后端指针路由（ADR-0009） */
 export async function serveObject(c: Context<AppEnv>, node: NodeRow): Promise<Response> {
   if (!node.r2_key) throw errors.notFound();
   const mime = (node.mime ?? "application/octet-stream").toLowerCase();
@@ -24,8 +26,6 @@ export async function serveObject(c: Context<AppEnv>, node: NodeRow): Promise<Re
   };
   // 缩略图方案（近似）：图片内容不可变（同名修改=新 node 新 key），网格视图直接以原图作缩略图，
   // 配合一年 immutable 强缓存 + 前端 loading="lazy"，回访秒开且不重复拉流量。
-  // 真缩略图（省流量）需 Cloudflare 付费 Image Resizing，届时在 fetch 上加：
-  //   cf: { image: { width: 256, fit: "cover" } } —— 代码预留钩子。
   if (bare.startsWith("image/")) base["cache-control"] = "private, max-age=31536000, immutable";
   // 不可解析的 Range 视为不存在（RFC 9110），回落全量 200；语法合法但空范围（bytes=-）才 416
   const rangeHeader = c.req.header("range")?.toLowerCase();
@@ -48,10 +48,11 @@ export async function serveObject(c: Context<AppEnv>, node: NodeRow): Promise<Re
     if (offset >= size || (length !== undefined && length <= 0)) throw new HttpError(416, "RANGE_INVALID", "Range 越界");
     range = length !== undefined ? { offset, length } : { offset };
   }
-  const obj = range ? await c.env.BUCKET.get(node.r2_key, { range }) : await c.env.BUCKET.get(node.r2_key);
+  const { provider } = await resolveBackend(c.env, node.backend_id ?? null);
+  const obj = await provider.get(node.r2_key, range);
   if (!obj) throw errors.notFound();
   if (!range) return new Response(obj.body, { status: 200, headers: { ...base, "content-length": String(obj.size) } });
-  // 不依赖 R2 range get 返回的 obj.size 语义，用计算出的 length 推导
+  // 不依赖 provider 返回的 size 语义，用计算出的 length 推导
   const actualLen = length ?? size - offset;
   const end = offset + actualLen - 1;
   return new Response(obj.body, {
