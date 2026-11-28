@@ -141,3 +141,16 @@
   box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
 }
 .app-shell .content-surface .sheen::before { display: none; }
+
+/* 页面标题与 DESIGN 一致：PageHeader 的 text-xl 让位于外壳层级 */
+.app-shell .content-surface header h1 {
+  font-size: 15px;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  font-weight: 650;
+}
+
+/* 旧页面的文字按钮也守 30px 底线；图标按钮（有 aria-label）保持自身尺寸 */
+.app-shell .content-surface button:not([aria-label]):not([disabled]) {
+  min-height: 30px;
+}
