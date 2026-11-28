@@ -75,7 +75,14 @@ const apiResponse = (url, method = "GET") => {
   if (p === "/api/me") return ME;
   if (p === "/api/files") return { nodes: FILES, breadcrumb: [], rootId: "root" };
   if (p === "/api/dirs/tree") return { dirs: [], truncated: false };
-  if (p === "/api/trash") return { nodes: [] };
+  if (p === "/api/trash") {
+    return {
+      nodes: [
+        { id: "t1", parent_id: "root", name: "旧版发布说明.md", is_dir: 0, size: 11900, mime: "text/markdown", created_at: NOW - 86400000 * 3, updated_at: NOW - 86400000 * 3, deleted_at: NOW - 3600000 },
+        { id: "t2", parent_id: "root", name: "项目资料归档", is_dir: 1, size: null, mime: null, created_at: NOW - 86400000 * 9, updated_at: NOW - 86400000 * 9, deleted_at: NOW - 7200000 },
+      ],
+    };
+  }
   if (p === "/api/transfers" && method === "POST") {
     return { id: "l1", token: "tok-visual", url: "https://stor.msxor.com/t/tok-visual" };
   }

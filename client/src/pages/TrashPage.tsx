@@ -10,7 +10,7 @@ import FileList from "../components/FileList";
 import { RowAction } from "../components/RowAction";
 import { SelectionBar } from "../components/SelectionBar";
 import { toast } from "../components/Toaster";
-import { Button, ConfirmDialog, GlassCard } from "../components/ui";
+import { Button, ConfirmDialog } from "../components/ui";
 import { useFileSelection } from "../hooks/useFileSelection";
 import { formatBytes, formatDate } from "../lib/format";
 import { queryKeys } from "../lib/queryKeys";
@@ -98,7 +98,7 @@ export default function TrashPage() {
           ) : undefined
         }
       />
-      <GlassCard className="p-3 sm:p-4">
+      <div className="overflow-hidden rounded-[10px] border border-line bg-surface-1">
         <AsyncState query={query} skeletonRows={4}>
           <FileList
             nodes={nodes}
@@ -122,7 +122,7 @@ export default function TrashPage() {
             gridActions={rowActions}
           />
         </AsyncState>
-      </GlassCard>
+      </div>
       <SelectionBar count={selection.count} hidden={batchPurging || purgingAll} onClear={selection.clear}>
         <Button size="sm" disabled={busy} onClick={() => void runBatchRestore()}>
           还原
