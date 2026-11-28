@@ -136,7 +136,7 @@ async function main() {
     assertEqual(db.prepare("SELECT used_bytes u FROM workspaces WHERE id='u1'").first().u, 0, "配额应扣减 150");
   });
 
-  await check("permanentDeleteMany：子树行删除、shares 清理、R2 key 全部登记待清扫", async () => {
+  await check("permanentDeleteMany：子树行删除、R2 key 全部登记待清扫", async () => {
     const db = makeD1(baseSchema);
     const bucket = makeBucket();
     seed(db);
@@ -147,11 +147,9 @@ async function main() {
     db.prepare("INSERT INTO nodes (id, workspace_id, created_by, parent_id, path, name, is_dir, r2_key, size, mime, created_at, updated_at, deleted_at) VALUES ('g1','u1','u1',?,?,'a.bin',0,'kk1',10,'x',?,?,?)").run(dir, dirPath, now, now, now);
     db.prepare("INSERT INTO nodes (id, workspace_id, created_by, parent_id, path, name, is_dir, r2_key, size, mime, created_at, updated_at, deleted_at) VALUES ('g2','u1','u1',?,?,'b.bin',0,'kk2',10,'x',?,?,?)").run(dir, dirPath, now, now, now);
     db.prepare("UPDATE nodes SET deleted_at = ? WHERE id = ?").run(now, dir);
-    db.prepare("INSERT INTO shares (id, workspace_id, node_id, token, downloads, created_at) VALUES ('sh1','u1','g1','tok',0,?)").run(now);
     const n = await trash.permanentDeleteMany({ DB: db, BUCKET: bucket }, "u1", [dir]);
     assertEqual(n, 1, "应处理 1 个回收站根");
     assertEqual(db.prepare("SELECT COUNT(*) c FROM nodes WHERE id IN ('g1','g2') OR id = ?").first().c === 0, true, "子树行应删除");
-    assertEqual(db.prepare("SELECT COUNT(*) c FROM shares WHERE id='sh1'").first().c, 0, "shares 应级联清理");
     const keys = db.prepare("SELECT r2_key FROM orphan_objects ORDER BY r2_key").all().results.map((r) => r.r2_key);
     assertEqual(keys, ["kk1", "kk2"], "两个对象都应登记待清扫，且不立即删 R2");
     assertEqual(bucket.deleted.length, 0, "彻底删除阶段不应直接删 R2 对象（延迟清扫）");
@@ -390,7 +388,7 @@ async function main() {
     assertEqual(direct.status, 200, "act_as 查询参数直读内容应 200，实际 " + direct.status + " " + direct.text.slice(0, 120));
   });
 
-  await check("HTTP：审计 v2 覆盖分享创建与文件删除", async () => {
+  await check("HTTP：审计 v2 覆盖转存链接创建与文件删除", async () => {
     const db = makeD1(baseSchema);
     const env = makeEnv(db, makeR2());
     const auth = { "x-dev-email": "a@example.com" };
@@ -401,17 +399,17 @@ async function main() {
       body: JSON.stringify({ parentId: "", name: "audit-docs" }),
     });
     assertEqual(dir.status, 201, "建目录应 201");
-    const share = await call(env, "/api/shares", {
+    const link = await call(env, "/api/transfers", {
       method: "POST",
       headers: { ...auth, "content-type": "application/json" },
-      body: JSON.stringify({ nodeId: dir.json.id, expiresInDays: 1 }),
+      body: JSON.stringify({ nodeId: dir.json.id }),
     });
-    assertEqual(share.status, 201, "创建分享应 201，实际 " + share.status + " " + share.text.slice(0, 120));
+    assertEqual(link.status, 201, "创建转存链接应 201，实际 " + link.status + " " + link.text.slice(0, 120));
     const del = await call(env, "/api/files/" + dir.json.id, { method: "DELETE", headers: auth });
     assertEqual(del.status, 200, "软删应 200，实际 " + del.status + " " + del.text.slice(0, 120));
-    const shareEvent = db.prepare("SELECT category, severity FROM audit_events WHERE action = 'share.create'").first();
-    assertEqual(shareEvent.category, "share", "分享事件应归类 share");
-    assertEqual(shareEvent.severity, "info", "创建分享应为 info");
+    const linkEvent = db.prepare("SELECT category, severity FROM audit_events WHERE action = 'transfer.create'").first();
+    assertEqual(linkEvent.category, "security", "转存事件应归类 security");
+    assertEqual(linkEvent.severity, "info", "创建转存链接应为 info");
     const deleteEvent = db.prepare("SELECT category, severity FROM audit_events WHERE action = 'node.delete'").first();
     assertEqual(deleteEvent.category, "file", "文件删除应归类 file");
     assertEqual(deleteEvent.severity, "warn", "文件删除应为 warn");
@@ -568,125 +566,52 @@ async function main() {
     assertEqual(db.prepare("SELECT COUNT(*) c FROM nodes WHERE name = 'big.bin'").first().c, 0, "被拒上传不应留下节点");
   });
 
-  // —— 分享：原子名额 + Range/预览不计数 + 去重 ——
-  await check("HTTP：分享下载上限原子扣减（max=1 第二次 410）且 Range/预览不计数", async () => {
+  // —— 转存：链接创建、匿名协议清单/对象、同实例复制与撤销 ——
+  await check("HTTP：转存链接创建、匿名 manifest/对象、同实例复制与撤销", async () => {
     const db = makeD1(baseSchema);
     const bucket = makeR2();
     const env = makeEnv(db, bucket);
-    const auth = { "x-dev-email": "a@example.com" };
-    const up = await call(env, "/api/files/upload?name=shared.bin&parentId=", {
+    const owner = { "x-dev-email": "a@example.com" };
+    const guest = { "x-dev-email": "b@example.com" };
+    const up = await call(env, "/api/files/upload?name=transfer.bin&parentId=", {
       method: "PUT",
-      headers: { ...auth, "content-type": "application/octet-stream" },
-      body: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]),
-    });
-    const nodeId = up.json.id;
-    const created = await call(env, "/api/shares", {
-      method: "POST",
-      headers: { ...auth, "content-type": "application/json" },
-      body: JSON.stringify({ nodeId, maxDownloads: 1 }),
-    });
-    assertEqual(created.status, 201, "创建分享应 201，实际 " + created.status + " " + created.text.slice(0, 160));
-    const token = created.json.token;
-    const raw = (query, headers) => call(env, "/api/s/" + token + "/raw/" + nodeId + (query || ""), { headers });
-    // 预览（无 dl）不计数
-    const preview = await raw("", { "user-agent": "preview-agent" });
-    assertEqual(preview.status, 200, "预览应 200");
-    // Range 分段（拖进度条）不计数
-    const r1 = await raw("?dl=1", { "user-agent": "player", range: "bytes=0-1" });
-    const r2 = await raw("?dl=1", { "user-agent": "player", range: "bytes=2-3" });
-    assertEqual(r1.status, 206, "Range 应 206，实际 " + r1.status);
-    assertEqual(r2.status, 206, "第二次 Range 仍应 206，实际 " + r2.status);
-    assertEqual(db.prepare("SELECT downloads d FROM shares WHERE token = ?").first(token).d, 0, "Range/预览不应计数");
-    // 真正的下载意图：第一次成功，第二次（换 UA 跳过去重）名额已用尽
-    const d1 = await raw("?dl=1", { "user-agent": "dl-one" });
-    assertEqual(d1.status, 200, "首次下载应 200，实际 " + d1.status + " " + d1.text.slice(0, 120));
-    const d2 = await raw("?dl=1", { "user-agent": "dl-two" });
-    assertEqual(d2.status, 410, "名额用尽应 410，实际 " + d2.status);
-    assertEqual(d2.json.error.code, "SHARE_EXHAUSTED", "错误码应为 SHARE_EXHAUSTED");
-    assertEqual(db.prepare("SELECT downloads d FROM shares WHERE token = ?").first(token).d, 1, "下载次数应恰好为 1");
-  });
-
-  await check("HTTP：密码分享解锁后签发会话，匿名直链可下载", async () => {
-    const db = makeD1(baseSchema);
-    const env = makeEnv(db, makeR2());
-    const auth = { "x-dev-email": "a@example.com" };
-    const up = await call(env, "/api/files/upload?name=direct.bin&parentId=", {
-      method: "PUT",
-      headers: { ...auth, "content-type": "application/octet-stream" },
-      body: new Uint8Array([4, 5, 6]),
-    });
-    const created = await call(env, "/api/shares", {
-      method: "POST",
-      headers: { ...auth, "content-type": "application/json" },
-      body: JSON.stringify({ nodeId: up.json.id, password: "2468" }),
-    });
-    const token = created.json.token;
-    const unlocked = await call(env, "/api/s/" + token, { headers: { "x-share-password": "2468" } });
-    assertEqual(unlocked.status, 200, "密码解锁应 200");
-    const setCookie = unlocked.headers.get("set-cookie") ?? "";
-    assert(setCookie.includes("mstor_share_"), "应签发分享会话 cookie");
-    const cookie = setCookie.split(";")[0];
-    const direct = await call(env, "/api/s/" + token + "/raw/" + up.json.id + "?dl=1", { headers: { cookie } });
-    assertEqual(direct.status, 200, "带会话 cookie 的匿名直链应 200，实际 " + direct.status);
-    assertEqual([...direct.bytes], [4, 5, 6], "直链内容应正确");
-  });
-
-  await check("HTTP：分享提取码连续错误后锁定（5 次/10 分钟）", async () => {
-    const db = makeD1(baseSchema);
-    const env = makeEnv(db, makeR2());
-    const auth = { "x-dev-email": "a@example.com" };
-    const up = await call(env, "/api/files/upload?name=locked.bin&parentId=", {
-      method: "PUT",
-      headers: { ...auth, "content-type": "application/octet-stream" },
+      headers: { ...owner, "content-type": "application/octet-stream" },
       body: new Uint8Array([1, 2, 3]),
     });
-    const created = await call(env, "/api/shares", {
+    assertEqual(up.status, 201, "上传应 201，实际 " + up.status);
+    const created = await call(env, "/api/transfers", {
       method: "POST",
-      headers: { ...auth, "content-type": "application/json" },
-      body: JSON.stringify({ nodeId: up.json.id, password: "1234" }),
+      headers: { ...owner, "content-type": "application/json" },
+      body: JSON.stringify({ nodeId: up.json.id }),
     });
+    assertEqual(created.status, 201, "创建链接应 201，实际 " + created.status + " " + created.text.slice(0, 140));
     const token = created.json.token;
-    const wrong = { "x-share-password": "0000" };
-    for (let i = 1; i <= 4; i++) {
-      const res = await call(env, "/api/s/" + token, { headers: wrong });
-      assertEqual(res.status, 401, "第 " + i + " 次错误提取码应 401，实际 " + res.status);
-    }
-    const locked = await call(env, "/api/s/" + token, { headers: wrong });
-    assertEqual(locked.status, 429, "第 5 次错误应锁定 429，实际 " + locked.status);
-    const stillLocked = await call(env, "/api/s/" + token, { headers: { "x-share-password": "1234" } });
-    assertEqual(stillLocked.status, 429, "锁定期间正确提取码也应 429");
-  });
 
-  await check("HTTP：同来源 10 分钟内重复下载只计一次（dedupe），撤销后 404", async () => {
-    const db = makeD1(baseSchema);
-    const env = makeEnv(db, makeR2());
-    const auth = { "x-dev-email": "a@example.com" };
-    const up = await call(env, "/api/files/upload?name=dedupe.bin&parentId=", {
-      method: "PUT",
-      headers: { ...auth, "content-type": "application/octet-stream" },
-      body: new Uint8Array([9, 9]),
-    });
-    const nodeId = up.json.id;
-    const created = await call(env, "/api/shares", {
+    // 匿名：可拉协议清单与字节，但拿不到链接摘要（不泄露对象信息）
+    const manifest = await call(env, "/api/t/" + token + "/manifest");
+    assertEqual(manifest.status, 200, "匿名 manifest 应 200，实际 " + manifest.status);
+    assertEqual(manifest.json.items.length, 1, "manifest 应含 1 项");
+    const obj = await call(env, "/api/t/" + token + "/objects/" + up.json.id);
+    assertEqual([...obj.bytes], [1, 2, 3], "协议对象内容应一致");
+    // dev 环境默认身份取 DEV_AUTH_EMAIL；显式传空邮箱模拟匿名会话
+    const info = await call(env, "/api/t/" + token, { headers: { "x-dev-email": "" } });
+    assertEqual(info.status, 401, "匿名链接摘要应 401，实际 " + info.status);
+
+    // 同实例转存：另一个登录用户复制到自己空间
+    const imported = await call(env, "/api/t/" + token + "/import", {
       method: "POST",
-      headers: { ...auth, "content-type": "application/json" },
-      body: JSON.stringify({ nodeId, maxDownloads: 5 }),
+      headers: { ...guest, "content-type": "application/json" },
+      body: JSON.stringify({ parentId: "" }),
     });
-    const token = created.json.token;
-    const headers = { "user-agent": "same-agent", "cf-connecting-ip": "1.2.3.4" };
-    const url = "/api/s/" + token + "/raw/" + nodeId + "?dl=1";
-    await call(env, url, { headers });
-    await call(env, url, { headers });
-    assertEqual(db.prepare("SELECT downloads d FROM shares WHERE token = ?").first(token).d, 1, "同来源重复下载只计一次");
-    const list = await call(env, "/api/shares", { headers: auth });
-    // 分享列表显式列：password_hash / workspace_id 等内部字段不得透传前端
-    assert(!("password_hash" in list.json.shares[0]), "分享列表不得返回 password_hash");
-    assert(!("workspace_id" in list.json.shares[0]), "分享列表不得返回内部 workspace_id");
-    assertEqual(list.json.shares[0].node_name, "dedupe.bin", "列表应带 node_name");
-    const shareId = list.json.shares[0].id;
-    await call(env, "/api/shares/" + shareId, { method: "DELETE", headers: auth });
-    const afterRevoke = await call(env, url, { headers });
-    assertEqual(afterRevoke.status, 404, "撤销后应 404，实际 " + afterRevoke.status);
+    assertEqual(imported.status, 201, "同实例转存应 201，实际 " + imported.status + " " + imported.text.slice(0, 140));
+    assertEqual(imported.json.imported, 1, "应复制 1 个节点");
+    assertEqual(db.prepare("SELECT COUNT(*) c FROM nodes WHERE name = 'transfer.bin'").first().c, 2, "源与副本各一行");
+
+    // 撤销后协议入口立即 404
+    const revoke = await call(env, "/api/transfers/" + created.json.id, { method: "DELETE", headers: owner });
+    assertEqual(revoke.status, 200, "撤销应 200，实际 " + revoke.status);
+    const after = await call(env, "/api/t/" + token + "/manifest");
+    assertEqual(after.status, 404, "撤销后 manifest 应 404，实际 " + after.status);
   });
 
   // —— 文件名检索：服务端过滤 + 排序 + 分页 ——
