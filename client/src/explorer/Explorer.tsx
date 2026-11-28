@@ -331,21 +331,25 @@ export default function Explorer({ me }: { me: Me }) {
     e.preventDefault();
     setDropTarget(null);
     setOsDrag(false);
+    if (overQuota) {
+      show("空间已满，清理回收站或扩容后再上传", "error");
+      return;
+    }
     const files = Array.from(e.dataTransfer.files ?? []);
     if (files.length) uploadActions.add(files, nav.current);
   };
 
   const activeUploads = uploadState.items.filter((i) => i.status === "pending" || i.status === "uploading" || i.status === "error");
   const failedCount = activeUploads.filter((i) => i.status === "error").length;
+  const overQuota = me.quotaBytes > 0 && me.usedBytes >= me.quotaBytes;
   const displayNodes = visible.length > 400 ? visible.slice(Math.max(0, Math.floor(scrollTop / 32) - 10), Math.floor(scrollTop / 32) + 40) : visible;
   const offset = displayNodes.length === visible.length ? 0 : Math.max(0, Math.floor(scrollTop / 32) - 10);
-  const quotaPct = me.quotaBytes > 0 ? Math.min(100, (me.usedBytes / me.quotaBytes) * 100) : 0;
 
   return (
     <div className="ms-root" ref={rootRef}>
+      <h1 className="sr-only">文件</h1>
       {/* 顶栏 */}
       <div className="ms-topbar">
-        <div className="ms-brand"><span className="ms-brand-dot" aria-hidden /><span className="ms-brand-name">MStor<em>Explorer</em></span></div>
         <div className="ms-nav-group">
           <button className="ms-icon-btn" aria-label="返回" title="返回（Alt+←）" disabled={!nav.canBack} onClick={nav.back}><ArrowLeft size={15} aria-hidden /></button>
           <button className="ms-icon-btn" aria-label="前进" title="前进（Alt+→）" disabled={!nav.canForward} onClick={nav.forward}><ArrowRight size={15} aria-hidden /></button>
@@ -386,7 +390,7 @@ export default function Explorer({ me }: { me: Me }) {
           <button className="ms-icon-btn" aria-label="目录树" aria-pressed={treeOpen} title="目录树" onClick={() => setTreeOpen((v) => !v)}><MenuIcon size={15} aria-hidden /></button>
           <button className="ms-icon-btn ms-hide-mobile" aria-label="详情栏" aria-pressed={inspectorOpen && !!inspected} title="详情栏" onClick={() => setInspectorOpen((v) => !v)}><PanelRight size={15} aria-hidden /></button>
           <button className="ms-icon-btn" aria-label="刷新" title="刷新" onClick={refresh}><RefreshCw size={14} aria-hidden /></button>
-          <button className="ms-btn ms-hide-mobile" onClick={() => fileInput.current?.click()}>上传</button>
+          <button className="ms-btn ms-hide-mobile" disabled={overQuota} title={overQuota ? "空间已满，清理后再上传" : "上传"} onClick={() => fileInput.current?.click()}>上传</button>
           <button className="ms-btn ms-hide-mobile" data-variant="primary" onClick={() => setDialog({ kind: "new" })}>新建文件夹</button>
         </div>
       </div>
@@ -441,8 +445,8 @@ export default function Explorer({ me }: { me: Me }) {
         >
           <div className="ms-filters">
             <button className="ms-icon-btn ms-only-mobile" aria-label="新建文件夹" title="新建文件夹" onClick={() => setDialog({ kind: "new" })}><FolderPlus size={15} aria-hidden /></button>
-            <button className="ms-icon-btn ms-only-mobile" aria-label="上传文件" title="上传文件" onClick={() => fileInput.current?.click()}><Upload size={15} aria-hidden /></button>
-            <button className="ms-icon-btn ms-only-mobile" aria-label="上传文件夹" title="上传文件夹" onClick={() => folderInput.current?.click()}><FolderOpen size={15} aria-hidden /></button>
+            <button className="ms-icon-btn ms-only-mobile" aria-label="上传文件" title="上传文件" disabled={overQuota} onClick={() => fileInput.current?.click()}><Upload size={15} aria-hidden /></button>
+            <button className="ms-icon-btn ms-only-mobile" aria-label="上传文件夹" title="上传文件夹" disabled={overQuota} onClick={() => folderInput.current?.click()}><FolderOpen size={15} aria-hidden /></button>
             <span className="ms-sep ms-only-mobile" aria-hidden />
             <select className="ms-select" aria-label="类型" title="按类型筛选" value={prefs.type} onChange={(e) => prefs.setType(e.target.value as typeof prefs.type)}>
               <option value="all">全部类型</option>
@@ -694,33 +698,10 @@ export default function Explorer({ me }: { me: Me }) {
         )}
       </div>
 
-      {/* 状态栏 */}
-      <div className="ms-statusbar">
-        <span className="ms-status-files">
-          <span className="ms-num">{nodes.filter((n) => n.is_dir).length} 个文件夹</span>
-          <span className="ms-sep" aria-hidden />
-          <span className="ms-num">{nodes.filter((n) => !n.is_dir).length} 个文件</span>
-        </span>
-        {selection.selected.size > 0 && (<><span className="ms-sep ms-status-files" aria-hidden /><span className="ms-status-selection">已选 <span className="ms-num">{selection.selected.size}</span> 项</span></>)}
-        {activeUploads.length > 0 && (<><span className="ms-sep ms-status-files" aria-hidden /><span>上传中 <span className="ms-num">{activeUploads.length}</span></span></>)}
-        <span className="ms-status-mobile">共 <span className="ms-num">{visible.length}</span> 项</span>
-        <span className="ms-status-spacer" />
-        <span className="ms-status-workspace">{me.workspace?.name ?? "我的空间"}</span>
-        <span className="ms-sep ms-status-workspace" aria-hidden />
-        <span className="ms-quota" title={`${formatBytes(me.usedBytes)} / ${formatBytes(me.quotaBytes)}`}>
-          <span className="ms-quota-bar" data-warn={quotaPct >= 80 && quotaPct < 95} data-danger={quotaPct >= 95}>
-            <i style={{ width: `${quotaPct}%` }} />
-          </span>
-          <span className="ms-num ms-quota-text">{formatBytes(me.usedBytes)} / {formatBytes(me.quotaBytes)}</span>
-        </span>
-        <span className="ms-sep ms-status-total" aria-hidden />
-        <span className="ms-num ms-status-total" title="当前筛选结果的总大小">共 {listing.data ? formatBytes(visible.reduce((sum, n) => sum + (n.size ?? 0), 0)) : "—"}</span>
-      </div>
-
       {/* 批量条 */}
       {selection.selected.size > 0 && (
         <div className="ms-bulk" role="toolbar" aria-label="批量操作">
-          <span className="ms-bulk-count">已选 <b>{selection.selected.size}</b> 项</span>
+          <span className="ms-bulk-count">已选 {selection.selected.size} 项</span>
           <span className="ms-sep" aria-hidden />
           <button className="ms-btn" onClick={() => selection.clear()}>取消选择</button>
           <button className="ms-btn" onClick={() => idsForAction().forEach((id) => download(nodes.find((n) => n.id === id)!))}>下载</button>
@@ -1139,6 +1120,12 @@ function PreviewOverlay({ node, siblings, onClose, onDownload }: {
           )}
           {multi && (
             <button className="ms-preview-nav" data-dir="next" aria-label="下一项" title="下一项（→）" onClick={() => step(1)}><ChevronRight size={22} aria-hidden /></button>
+          )}
+          {/* 预取相邻图片：切换时不再等网络 */}
+          {multi && [list[(index + 1) % list.length], list[(index - 1 + list.length) % list.length]].map((n) =>
+            n && chipKind(n) === "image" && n.id !== current.id ? (
+              <img key={`pre-${n.id}`} src={contentUrl(n.id)} alt="" aria-hidden style={{ display: "none" }} />
+            ) : null,
           )}
         </div>
         <div className="ms-preview-foot">

@@ -5,7 +5,6 @@ import { IconButton } from "../components/ui";
 
 /** 统一顶栏：品牌 + 当前页 + 当前空间在左，全局搜索与通知在右。 */
 export function AppHeader({
-  title,
   workspaceName,
   accountName,
   unreadCount = 0,
@@ -30,8 +29,10 @@ export function AppHeader({
         MStor
       </span>
       <span className="shell-crumb">
-        <span className="shell-title">{title}</span>
-        <span className="shell-sub">{workspaceName ?? "我的空间"}{accountName ? ` · ${accountName}` : ""}</span>
+        <span className="shell-sub">
+          {workspaceName ?? "我的空间"}
+          {accountName ? ` · ${accountName}` : ""}
+        </span>
       </span>
 
       <div className="ml-auto flex shrink-0 items-center gap-1">
