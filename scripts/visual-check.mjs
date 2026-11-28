@@ -69,6 +69,9 @@ const apiResponse = (url, method = "GET") => {
   if (p === "/api/files" && url.searchParams.get("parentId") === "fail") {
     return { __status: 500, body: { error: { code: "INTERNAL", message: "服务器暂时不可用" } } };
   }
+  if (p === "/api/files" && url.searchParams.get("parentId") === "slow") {
+    return { __delayMs: 3000, body: { nodes: [], breadcrumb: [], rootId: "root" } };
+  }
   if (p === "/api/me") return ME;
   if (p === "/api/files") return { nodes: FILES, breadcrumb: [], rootId: "root" };
   if (p === "/api/dirs/tree") return { dirs: [], truncated: false };
@@ -146,6 +149,9 @@ function startStaticServer() {
       }
       if (u.pathname.startsWith("/api/")) {
         const mocked = apiResponse(u, req.method);
+        if (mocked && mocked.__delayMs) {
+          await new Promise((resolve) => setTimeout(resolve, mocked.__delayMs));
+        }
         if (mocked && mocked.__status) {
           res.writeHead(mocked.__status, { "content-type": "application/json" });
           res.end(JSON.stringify(mocked.body));
@@ -399,6 +405,10 @@ const CASES = [
   {
     name: "files-error", path: "/?dir=fail", width: 1440, height: 900, marker: "全部文件",
     check: "document.body.innerText.includes('这个文件夹没能打开') && document.body.innerText.includes('重试')",
+  },
+  {
+    name: "files-skeleton", path: "/?dir=slow", width: 1440, height: 900, marker: "全部文件",
+    check: "!!document.querySelector('[aria-label=\"加载中\"]')",
   },
   {
     name: "files-filter-empty", path: "/", width: 1440, height: 900, marker: "全部文件",
