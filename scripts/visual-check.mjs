@@ -384,6 +384,27 @@ const CASES = [
     action: "(async () => { document.querySelector('[aria-label=\"网格视图\"]')?.click(); await new Promise(r=>setTimeout(r,120)); const t=document.querySelectorAll('.ms-tile'); t[0]?.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true})); t[1]?.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true})); return true; })()",
     check: "document.querySelectorAll('.ms-tile[data-selected=\"true\"]').length === 2",
   },
+  { name: "dark-trash", path: "/trash", width: 1440, height: 900, marker: "回收站", dark: true },
+  { name: "dark-settings", path: "/settings/account", width: 1440, height: 900, marker: "账户信息", dark: true },
+  { name: "dark-transfers", path: "/transfers", width: 1440, height: 900, marker: "从链接转存", dark: true },
+  {
+    name: "files-filter-empty", path: "/", width: 1440, height: 900, marker: "全部文件",
+    setup: "localStorage.setItem('mstor.explorer.view','table'); location.reload(); true",
+    action: "(() => { const el=document.querySelector('[aria-label=\"筛选当前文件夹\"]'); if(!el) return false; const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set; set.call(el,'zzz'); el.dispatchEvent(new Event('input',{bubbles:true})); return true; })()",
+    check: "document.body.innerText.includes('没有符合筛选条件的项目')",
+  },
+  {
+    name: "inspector-mobile", path: "/", width: 390, height: 844, marker: "全部文件",
+    setup: "localStorage.setItem('mstor.explorer.view','table'); location.reload(); true",
+    action: "(() => { const r=document.querySelector('tbody tr[data-index]'); r?.dispatchEvent(new MouseEvent('click',{bubbles:true})); return true; })()",
+    check: "(() => { const el=document.querySelector('.ms-inspector'); return !!el && getComputedStyle(el).display !== 'none'; })()",
+  },
+  {
+    name: "preview-mobile", path: "/", width: 390, height: 844, marker: "全部文件",
+    setup: "localStorage.setItem('mstor.explorer.view','table'); location.reload(); true",
+    action: "(async () => { const rows=[...document.querySelectorAll('tbody tr[data-index]')]; const r=rows.find(x=>x.textContent.includes('旅行照片')); r?.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); await new Promise(r=>setTimeout(r,220)); return true; })()",
+    check: "!!document.querySelector('.ms-preview') && document.body.innerText.includes('/ 6')",
+  },
 ];;
 
 async function main() {

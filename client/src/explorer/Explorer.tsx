@@ -1073,6 +1073,8 @@ function PreviewOverlay({ node, siblings, onClose, onDownload }: {
       if (e.key === "Escape") { onClose(); return; }
       if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
       if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+      if (e.key === "Home") { e.preventDefault(); setIndex(0); }
+      if (e.key === "End") { e.preventDefault(); setIndex(list.length - 1); }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
