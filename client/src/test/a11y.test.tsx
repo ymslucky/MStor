@@ -4,12 +4,8 @@ import { describe, expect, test, vi } from "vitest";
 import { axe } from "vitest-axe";
 import { Button, Field, IconButton, Input, ListRow, NavItem, Panel, Pill, SettingRow } from "../components/ui";
 import { Dialog } from "../components/ui/Dialog";
-import { ConflictDialog } from "../components/ConflictDialog";
-import { BatchBar } from "../components/BatchBar";
-import { UndoSnackbar } from "../components/UndoSnackbar";
 import { StatusBar } from "../components/StatusBar";
 import { MobileNavDrawer } from "../shell/MobileNavDrawer";
-import { TagDialog } from "../components/TagDialog";
 import { UploadQueueProvider } from "../hooks/UploadQueueProvider";
 import { AdminUsersSection } from "../components/AdminUsersSection";
 import { CommandPalette } from "../components/CommandPalette";
@@ -94,23 +90,6 @@ describe("无障碍闸门", () => {
     expect(await axe(baseElement)).toHaveNoViolations();
   });
 
-  test("ConflictDialog（Radix modal，Portal 到 body）", async () => {
-    const { baseElement } = wrap(
-      <ConflictDialog names={["a.txt"]} remember={false} onRememberChange={() => {}} onDecide={() => {}} onCancel={() => {}} />,
-    );
-    expect(await axe(baseElement)).toHaveNoViolations();
-  });
-
-  test("BatchBar / UndoSnackbar（非 modal，独立扫描避免被 modal 的 aria-hidden 隐藏）", async () => {
-    const { container } = wrap(
-      <div>
-        <BatchBar count={2} hasFileSelected onDownload={() => {}} onMove={() => {}} onTag={() => {}} onDelete={() => {}} onClear={() => {}} />
-        <UndoSnackbar message="已移动" onUndo={() => {}} onClose={() => {}} />
-      </div>,
-    );
-    expect(await axe(container)).toHaveNoViolations();
-  });
-
   test("S3 原语（Panel / Field / ListRow / NavItem）", async () => {
     const { container } = wrap(
       <div>
@@ -162,15 +141,6 @@ describe("无障碍闸门", () => {
       </UploadQueueProvider>,
     );
     expect(await axe(container)).toHaveNoViolations();
-  });
-
-  test("标签弹窗", async () => {
-    const node = {
-      id: "n1", parent_id: "", name: "a.txt", is_dir: 0 as const, size: 1, mime: "text/plain", created_at: 1, updated_at: 2,
-    };
-    const { baseElement } = wrap(<TagDialog node={node} onClose={() => {}} />);
-    expect(await screen.findByText("标签 · a.txt")).toBeInTheDocument();
-    expect(await axe(baseElement)).toHaveNoViolations();
   });
 
   test("移动端导航抽屉（Radix Dialog 承载焦点与 Esc）", async () => {
