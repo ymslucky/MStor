@@ -459,6 +459,17 @@ async function main() {
         await evaluate(c.action);
         await sleep(700);
       }
+      if (markerOk && c.upload) {
+        // 通过 CDP 给隐藏的文件输入塞真实文件，触发上传队列（失败态入基线）
+        await writeFile(path.join(OUT, "_upload.bin"), Buffer.from("mstor visual upload\n"));
+        const doc = await cmd("DOM.getDocument", { depth: -1, pierce: true });
+        const found = await cmd("DOM.querySelector", { nodeId: doc.root.nodeId, selector: "input[type=file]" });
+        if (found.nodeId) {
+          await cmd("DOM.setFileInputFiles", { nodeId: found.nodeId, files: [path.join(OUT, "_upload.bin")] });
+          await evaluate("(() => { const el=document.querySelector('input[type=file]'); if(!el) return false; el.dispatchEvent(new Event('input',{bubbles:true})); el.dispatchEvent(new Event('change',{bubbles:true})); return el.files?.length ?? 0; })()");
+          await sleep(1600);
+        }
+      }
       const metrics = JSON.parse(await evaluate("JSON.stringify({ vw: innerWidth, sw: document.documentElement.scrollWidth })"));
       const checkOk = c.check ? Boolean(await evaluate(c.check)) : true;
       const shot = await cmd("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
