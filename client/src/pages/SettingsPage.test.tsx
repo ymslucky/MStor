@@ -14,6 +14,24 @@ vi.mock("../api/me", () => ({
   getAdminOverview: vi.fn(),
 }));
 
+// 存储分区会拉取后端列表；这里只需要它渲染成功，具体交互由 StorageSection.test 覆盖
+vi.mock("../api/storage", () => ({
+  getStorageOverview: vi.fn().mockResolvedValue({
+    active: { id: "r2", kind: "r2", name: "Cloudflare R2", capabilities: { multipart: true, parallelParts: true, presignedParts: true, serverSideCopy: false } },
+    backends: [],
+    distribution: [],
+    jobs: [],
+    encryptionConfigured: true,
+  }),
+  createStorageBackend: vi.fn(),
+  activateStorageBackend: vi.fn(),
+  testStorageBackend: vi.fn(),
+  deleteStorageBackend: vi.fn(),
+  createStorageJob: vi.fn(),
+  runStorageJob: vi.fn(),
+  cancelStorageJob: vi.fn(),
+}));
+
 import { getAdminSettings, patchAdminSettings } from "../api/me";
 
 const ME: Me = { id: "u-admin", name: "Alice", role: "admin", quotaBytes: 100, usedBytes: 10, trashRetentionDays: 30, self: { id: "u-admin", name: "Alice", role: "admin" } };
@@ -90,6 +108,13 @@ test("admin configures registration and default quota in access tab", async () =
   await user.type(quota, "2");
   await user.click(screen.getByRole("button", { name: "保存默认额度" }));
   await waitFor(() => expect(patchAdminSettings).toHaveBeenCalledWith({ default_quota_bytes: 2 * 1024 ** 3 }));
+});
+
+test("admin can open the storage section from the sidebar", async () => {
+  const { user } = renderWith(<SettingsPage me={ME} />);
+  await user.click(await screen.findByRole("link", { name: "存储" }));
+  expect(await screen.findByText("当前挂载")).toBeInTheDocument();
+  expect(screen.getByText("Cloudflare R2")).toBeInTheDocument();
 });
 
 test("admin can turn the audit feature off from upload tab", async () => {

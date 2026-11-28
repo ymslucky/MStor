@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
-import { CloudUpload, Globe, ShieldCheck, UserRound } from "lucide-react";
+import { CloudUpload, Globe, HardDrive, ShieldCheck, UserRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { getAdminSettings, patchAdminSettings } from "../api/me";
 import { friendlyMessage } from "../api/client";
@@ -10,38 +10,47 @@ import { MAX_UPLOAD_CONCURRENCY, MIN_UPLOAD_CONCURRENCY, getUploadConcurrency, s
 import { formatBytes } from "../lib/format";
 import { queryKeys } from "../lib/queryKeys";
 import { toast } from "../components/Toaster";
-import { PageHeader } from "../components/layout/PageHeader";
+import { StorageSection } from "../components/settings/StorageSection";
 import { Button, Field, Input, Pill, SettingRow, Surface } from "../components/ui";
 
-/** 设置只有个人账户/上传/平台访问/审计；每个用户一个私有空间，不提供成员共享 UI */
-type TabKey = "account" | "upload" | "access" | "audit";
+/** 设置只有个人账户/上传/存储/平台访问/审计；每个用户一个私有空间，不提供成员共享 UI */
+type TabKey = "account" | "upload" | "storage" | "access" | "audit";
 
 const TABS: { key: TabKey; label: string; icon: LucideIcon; platformOnly?: boolean }[] = [
   { key: "account", label: "账户", icon: UserRound },
   { key: "upload", label: "上传", icon: CloudUpload },
+  { key: "storage", label: "存储", icon: HardDrive, platformOnly: true },
   { key: "access", label: "访问", icon: Globe, platformOnly: true },
   { key: "audit", label: "审计", icon: ShieldCheck, platformOnly: true },
 ];
 
-function TabBar({ tabs, active }: { tabs: typeof TABS; active: TabKey }) {
+/** 系统设置式左栏：图标 + 名称的来源列表，当前项蓝底。 */
+function SettingsSidebar({ tabs, active }: { tabs: typeof TABS; active: TabKey }) {
   return (
-    <nav aria-label="设置分类" className="mb-4 flex flex-wrap items-center gap-1 border-b border-line">
-      {tabs.map((t) => {
-        const Icon = t.icon;
-        return (
-          <NavLink
-            key={t.key}
-            to={`/settings/${t.key}`}
-            aria-current={active === t.key ? "page" : undefined}
-            className={`flex min-h-[44px] items-center gap-1.5 rounded-t-xl px-4 text-sm font-medium transition-colors ${
-              active === t.key ? "border-b-2 border-primary text-primary-text" : "text-ink-2 hover:text-ink"
-            }`}
-          >
-            <Icon size={16} aria-hidden />
-            {t.label}
-          </NavLink>
-        );
-      })}
+    <nav aria-label="设置分类" className="md:w-48 md:shrink-0">
+      <ul className="flex gap-px overflow-x-auto md:block">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <li key={t.key} className="shrink-0 md:block">
+              <NavLink
+                to={`/settings/${t.key}`}
+                aria-current={active === t.key ? "page" : undefined}
+                className={({ isActive }) =>
+                  `flex min-h-[30px] items-center gap-2 rounded-[6px] px-2 text-base transition-colors ${
+                    isActive
+                      ? "bg-[color:var(--selection-bg)] font-medium text-primary-text"
+                      : "text-ink-2 hover:bg-[color:var(--state-hover)] hover:text-ink"
+                  }`
+                }
+              >
+                <Icon size={15} aria-hidden className="shrink-0" />
+                {t.label}
+              </NavLink>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }
@@ -298,18 +307,24 @@ export default function SettingsPage({ me }: { me: Me }) {
   // 设置分区由子路由决定（可深链、可后退）；非法路径或无权路径回落到账户页
   const { pathname } = useLocation();
   const seg = pathname.split("/")[2] ?? "account";
-  const known = (["account", "upload", "access", "audit"] as const).includes(seg as TabKey);
-  const platformOnly = seg === "access" || seg === "audit";
+  const known = (["account", "upload", "storage", "access", "audit"] as const).includes(seg as TabKey);
+  const platformOnly = seg === "access" || seg === "audit" || seg === "storage";
   const tab: TabKey = known && (!platformOnly || account.role === "admin") ? (seg as TabKey) : "account";
   return (
-    <div className="mx-auto w-full max-w-3xl md:pb-4">
-      <PageHeader title="设置" description="维护账户、上传、准入与审计规则" />
-      <TabBar tabs={tabs} active={tab} />
-      <div className="space-y-4">
-        {tab === "account" && <AccountSection me={me} />}
-        {tab === "upload" && <UploadSection isPlatformAdmin={account.role === "admin"} />}
-        {tab === "access" && account.role === "admin" && <AccessSection />}
-        {tab === "audit" && account.role === "admin" && <AuditSection />}
+    <div className="mx-auto w-full max-w-5xl md:pb-4">
+      <header className="mb-3">
+        <h1 className="text-lg font-semibold tracking-tight text-ink">设置</h1>
+        <p className="mt-0.5 text-2xs text-ink-3">维护账户、上传、存储、准入与审计规则</p>
+      </header>
+      <div className="flex flex-col gap-3 md:flex-row md:gap-6">
+        <SettingsSidebar tabs={tabs} active={tab} />
+        <div className="min-w-0 flex-1 space-y-3">
+          {tab === "account" && <AccountSection me={me} />}
+          {tab === "upload" && <UploadSection isPlatformAdmin={account.role === "admin"} />}
+          {tab === "storage" && account.role === "admin" && <StorageSection />}
+          {tab === "access" && account.role === "admin" && <AccessSection />}
+          {tab === "audit" && account.role === "admin" && <AuditSection />}
+        </div>
       </div>
     </div>
   );

@@ -18,6 +18,7 @@ export const queryKeys = {
   adminUsers: ["admin-users"] as const,
   adminOverview: ["admin-overview"] as const,
   adminSettings: ["admin-settings"] as const,
+  storage: ["admin-storage"] as const,
   search: (q: string, sort: string, kind: string) => ["search", q, sort, kind] as const,
   share: (token: string, password: string, attempt = 0) => ["share", token, password, attempt] as const,
   shareChildren: (token: string, dirId: string, password: string) => ["share-children", token, dirId, password] as const,
