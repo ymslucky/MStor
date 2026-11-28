@@ -11,7 +11,7 @@ import { nextTarget, renewSession } from "./lib/renew";
 import { queryKeys } from "./lib/queryKeys";
 import AppShell from "./shell/AppShell";
 import { makeQueryClient } from "./shell/queryClient";
-import Browser from "./pages/Browser";
+import ExplorerRoute from "./explorer/ExplorerRoute";
 import SettingsPage from "./pages/SettingsPage";
 import LibraryPage from "./pages/LibraryPage";
 import TransferPage from "./pages/TransferPage";
@@ -86,8 +86,9 @@ export default function App() {
         <Routes>
           <Route path="/t/:token" element={<TransferPage />} />
           <Route path="/auth/renew" element={<RenewRedirect />} />
+          {/* 文件浏览：全新工作台，独立于旧外壳 */}
+          <Route path="/" element={<ExplorerRoute />} />
           <Route element={<RequireAuth />}>
-            <Route path="/" element={<Browser />} />
             <Route path="/transfers" element={<TransfersPage />} />
             <Route path="/trash" element={<TrashPage />} />
             <Route path="/favorites" element={<LibraryPage kind="favorites" />} />

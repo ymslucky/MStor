@@ -64,12 +64,15 @@ const USER = (id, name, admin, disabled = false, quota = 53687091200) => ({
   disabled_at: disabled ? NOW - 3600000 : null, approved_at: NOW - 86400000, email: `${id}@example.com`,
 });
 
-const apiResponse = (url) => {
+const apiResponse = (url, method = "GET") => {
   const p = url.pathname;
   if (p === "/api/me") return ME;
   if (p === "/api/files") return { nodes: FILES, breadcrumb: [], rootId: "root" };
   if (p === "/api/dirs/tree") return { dirs: [], truncated: false };
   if (p === "/api/trash") return { nodes: [] };
+  if (p === "/api/transfers" && method === "POST") {
+    return { id: "l1", token: "tok-visual", url: "https://stor.msxor.com/t/tok-visual" };
+  }
   if (p === "/api/transfers") return { links: [] };
   if (p === "/api/imports") return { jobs: [] };
   if (p === "/api/library/favorites") return { nodes: [] };
@@ -140,7 +143,7 @@ function startStaticServer() {
       }
       if (u.pathname.startsWith("/api/")) {
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify(apiResponse(u)));
+        res.end(JSON.stringify(apiResponse(u, req.method)));
         return;
       }
       let file = path.join(DIST, decodeURIComponent(u.pathname));
@@ -302,14 +305,13 @@ const CASES = [
   { name: "files-desktop", path: "/", width: 1440, height: 900, marker: "全部文件" },
   {
     name: "files-mobile", path: "/", width: 390, height: 844, marker: "全部文件",
-    check: `(() => { const h = document.querySelector('[data-testid="file-list-header"]'); return !h || getComputedStyle(h.parentElement).display === 'none'; })()`,
+    check: "getComputedStyle(document.querySelector('.ms-sidebar')).display === 'none'",
   },
   { name: "settings-desktop", path: "/settings/account", width: 1440, height: 900, marker: "账户信息" },
   { name: "tags-desktop", path: "/tags?tag=t1", width: 1440, height: 900, marker: "重要" },
   { name: "platform-users", path: "/platform/users", width: 1440, height: 900, marker: "用户管理" },
   {
     name: "platform-audit", path: "/platform/audit", width: 1440, height: 900, marker: "日志审计",
-    // 滚到中段，验证 sticky 表头背景确实遮住数据行（旧基线 never scrolled）
     action: "(() => { const el = document.querySelector('[data-testid=\"audit-scroll\"]'); if (el) el.scrollTop = 180; return true; })()",
   },
   { name: "trash-desktop", path: "/trash", width: 1440, height: 900, marker: "回收站" },
@@ -320,38 +322,38 @@ const CASES = [
   { name: "dark-desktop", path: "/", width: 1440, height: 900, marker: "全部文件", dark: true },
   {
     name: "palette", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "document.querySelector('[aria-label=\"搜索（⌘K）\"]')?.click(); true",
-    check: "!!document.querySelector('[data-testid=\"dialog-panel\"]')",
+    action: "document.querySelector('[aria-label=\"全局搜索\"]')?.click(); true",
+    check: "!!document.querySelector('[aria-label=\"搜索文件名\"]')",
   },
   {
     name: "palette-mobile", path: "/", width: 390, height: 844, marker: "全部文件",
-    action: "document.querySelector('[aria-label=\"搜索（⌘K）\"]')?.click(); true",
-    check: "!!document.querySelector('[data-testid=\"dialog-panel\"]')",
+    action: "window.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true})); true",
+    check: "!!document.querySelector('[aria-label=\"搜索文件名\"]')",
   },
   {
-    name: "notifications", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "document.querySelector('[aria-label^=\"通知\"]')?.click(); true",
-    check: "!!document.querySelector('[aria-label=\"通知列表\"]')",
+    name: "inspector", path: "/", width: 1440, height: 900, marker: "全部文件",
+    action: "(() => { const r=document.querySelector('tbody tr[data-index]'); r?.dispatchEvent(new MouseEvent('click',{bubbles:true})); return true; })()",
+    check: "!!document.querySelector('.ms-inspector')",
   },
   {
     name: "transfer-dialog", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "(async () => { document.querySelector('[aria-label^=\"更多操作 \"]')?.click(); await new Promise(r => setTimeout(r, 150)); [...document.querySelectorAll('[role=\"menuitem\"]')].find(el => el.textContent.includes('转存'))?.click(); return true; })()",
-    check: "document.body.innerText.includes('创建链接')",
+    action: "(async () => { const r=document.querySelector('tbody tr[data-index]'); r?.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:320,clientY:280})); await new Promise(r=>setTimeout(r,150)); [...document.querySelectorAll('.ms-menu button')].find(b=>b.textContent.includes('创建转存链接'))?.click(); return true; })()",
+    check: "!!document.querySelector('[aria-label=\"转存链接\"]')",
   },
   {
     name: "create-dialog", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='新建文件夹')?.click(); true",
-    check: "!!document.querySelector('[data-testid=\"dialog-panel\"]')",
+    action: "document.querySelector('[aria-label=\"新建文件夹\"]')?.click(); true",
+    check: "!!document.querySelector('[role=\"dialog\"]')",
   },
   {
     name: "batch-bar", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "(() => { [...document.querySelectorAll('[data-file-row] input[type=checkbox]')].slice(0,2).forEach(c=>c.click()); return true; })()",
+    action: "(() => { [...document.querySelectorAll('[aria-label^=\"选择 \"]')].slice(0,2).forEach(c=>c.click()); return true; })()",
     check: "document.body.innerText.includes('已选 2 项')",
   },
   {
     name: "preview", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "(() => { const r=[...document.querySelectorAll('[data-file-row]')].find(x=>x.textContent.includes('旅行照片')); r?.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); return true; })()",
-    check: "!!document.querySelector('[role=\"dialog\"][aria-label^=\"预览\"]')",
+    action: "(async () => { const rows=[...document.querySelectorAll('tbody tr[data-index]')]; const r=rows.find(x=>x.textContent.includes('旅行照片'))||rows.find(x=>x.querySelectorAll('input[type=checkbox]').length); r?.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})); await new Promise(r=>setTimeout(r,200)); return true; })()",
+    check: "!!document.querySelector('.ms-preview')",
   },
   {
     name: "settings-access", path: "/settings/access", width: 1440, height: 900, marker: "访问与注册",
@@ -359,31 +361,30 @@ const CASES = [
   },
   {
     name: "create-mobile", path: "/", width: 390, height: 844, marker: "全部文件",
-    action: "[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='新建文件夹')?.click(); true",
-    check: "!!document.querySelector('[data-testid=\"dialog-panel\"]')",
+    action: "document.querySelector('[aria-label=\"新建文件夹\"]')?.click(); true",
+    check: "!!document.querySelector('[role=\"dialog\"]')",
   },
   {
     name: "list-selected", path: "/", width: 1440, height: 900, marker: "全部文件",
-    action: "(() => { [...document.querySelectorAll('[data-file-row] input[type=checkbox]')].slice(0,2).forEach(c=>c.click()); return true; })()",
-    check: "document.body.innerText.includes('已选 2 项')",
+    action: "(() => { [...document.querySelectorAll('[aria-label^=\"选择 \"]')].slice(0,2).forEach(c=>c.click()); return true; })()",
+    check: "document.querySelectorAll('tbody tr[data-selected=\"true\"]').length === 2",
   },
   {
-    name: "grid-desktop", path: "/", width: 1440, height: 900, marker: "项目资料",
-    setup: "localStorage.setItem('mstor_view','grid'); location.reload(); true",
-    check: "!!document.querySelector('[data-testid=\"file-grid\"]')",
+    name: "grid-desktop", path: "/", width: 1440, height: 900, marker: "全部文件",
+    action: "document.querySelector('[aria-label=\"网格视图\"]')?.click(); true",
+    check: "document.querySelectorAll('.ms-tile').length > 0",
   },
   {
-    name: "grid-mobile", path: "/", width: 390, height: 844, marker: "项目资料",
-    setup: "localStorage.setItem('mstor_view','grid'); location.reload(); true",
-    check: "!!document.querySelector('[data-testid=\"file-grid\"]')",
+    name: "grid-mobile", path: "/", width: 390, height: 844, marker: "全部文件",
+    action: "document.querySelector('[aria-label=\"网格视图\"]')?.click(); true",
+    check: "document.querySelectorAll('.ms-tile').length > 0",
   },
   {
-    name: "grid-selected", path: "/", width: 1440, height: 900, marker: "项目资料",
-    setup: "localStorage.setItem('mstor_view','grid'); location.reload(); true",
-    action: "(() => { [...document.querySelectorAll('[data-file-row] input[type=checkbox]')].slice(0,2).forEach(c=>c.click()); return true; })()",
-    check: "document.body.innerText.includes('已选 2 项')",
+    name: "grid-selected", path: "/", width: 1440, height: 900, marker: "全部文件",
+    action: "(async () => { document.querySelector('[aria-label=\"网格视图\"]')?.click(); await new Promise(r=>setTimeout(r,120)); const t=document.querySelectorAll('.ms-tile'); t[0]?.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true})); t[1]?.dispatchEvent(new MouseEvent('click',{bubbles:true,ctrlKey:true})); return true; })()",
+    check: "document.querySelectorAll('.ms-tile[data-selected=\"true\"]').length === 2",
   },
-];
+];;
 
 async function main() {
   await access(path.join(DIST, "index.html")).catch(() => {
