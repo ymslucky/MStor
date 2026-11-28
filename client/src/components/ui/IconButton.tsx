@@ -7,12 +7,12 @@ export function IconButton({
   active = false,
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean }) {
-  const state = active ? "bg-primary-soft text-primary-text" : "state-layer text-ink-2 hover:text-ink";
+  const state = active ? "bg-primary-soft text-primary-text" : "state-layer text-ink-2 hover:bg-bg-sub hover:text-ink";
   return (
     <button
       aria-label={label}
       title={label}
-      className={`inline-flex h-8 w-8 items-center justify-center rounded-btn transition-[background-color,color,box-shadow] duration-(--duration-fast) ease-(--ease-out-soft) tap ${state} ${className}`}
+      className={`inline-flex h-[30px] w-[30px] items-center justify-center rounded-[6px] transition-[background-color,color,box-shadow] duration-(--duration-fast) ease-(--ease-out-soft) tap focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[color:var(--selection-bg)] ${state} ${className}`}
       {...rest}
     />
   );

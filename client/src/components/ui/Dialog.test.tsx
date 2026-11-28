@@ -36,9 +36,9 @@ test("mask click closes, click inside panel does not", async () => {
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 
-test("panel keeps glass surface with mobile bottom-sheet classes", () => {
+test("panel keeps solid canon surface with mobile bottom-sheet classes", () => {
   renderWithProviders(<Dialog open title="标题" onClose={() => {}}>内容</Dialog>);
   expect(screen.getByTestId("dialog-mask")).toHaveClass("z-overlay", "bg-ink/40");
   const panel = screen.getByTestId("dialog-panel");
-  expect(panel).toHaveClass("glass", "rounded-t-panel", "w-full", "sm:max-w-md", "sm:rounded-panel");
+  expect(panel).toHaveClass("rounded-t-[12px]", "border", "bg-surface-1", "w-full", "sm:max-w-md", "sm:rounded-[12px]");
 });

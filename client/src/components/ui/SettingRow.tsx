@@ -25,7 +25,7 @@ export function SettingRow({
     >
       <div className="min-w-0">
         <p className="text-sm font-medium text-ink">{title}</p>
-        {hint && <p className="mt-0.5 text-2xs text-ink-3">{hint}</p>}
+        {hint && <p className="mt-0.5 text-xs text-ink-3">{hint}</p>}
       </div>
       <div className="min-w-0 space-y-2">{children}</div>
     </div>

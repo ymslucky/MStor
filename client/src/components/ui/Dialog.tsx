@@ -31,14 +31,14 @@ export function Dialog({ open, onClose, title, children, footer, skin = "white" 
         />
         <RadixDialog.Content
           data-testid="dialog-panel"
+          data-skin={skin}
           className={cn(
-            "anim-pop fixed inset-x-0 bottom-0 z-modal mx-auto w-full rounded-t-panel p-4 shadow-lift outline-none",
-            "sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-panel sm:p-4",
-            skin === "glass" ? "glass-strong" : "glass",
+            "anim-pop fixed inset-x-0 bottom-0 z-modal mx-auto w-full rounded-t-[12px] border border-line bg-surface-1 p-4 shadow-lift outline-none",
+            "sm:inset-x-auto sm:top-1/2 sm:bottom-auto sm:left-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-[12px] sm:p-4",
           )}
         >
           <div className="flex items-start justify-between gap-3">
-            <RadixDialog.Title className="min-w-0 text-balance text-lg font-semibold tracking-tight text-ink">{title}</RadixDialog.Title>
+            <RadixDialog.Title className="min-w-0 text-balance text-base font-semibold tracking-tight text-ink">{title}</RadixDialog.Title>
             <RadixDialog.Close asChild>
               <IconButton label="关闭">
                 <X size={16} aria-hidden />

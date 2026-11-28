@@ -9,8 +9,8 @@ export function Button({
   ...rest
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "danger"; size?: "md" | "sm" }) {
   const base =
-    "state-layer inline-flex items-center justify-center gap-1.5 rounded-btn border font-medium whitespace-nowrap transition-colors duration-(--duration-fast) ease-[var(--ease-standard)] disabled:opacity-45 disabled:pointer-events-none";
-  const sizes = { md: "h-7 px-3 text-base", sm: "h-6 px-2 text-sm" };
+    "state-layer inline-flex items-center justify-center gap-1.5 rounded-[6px] border font-medium whitespace-nowrap transition-colors duration-(--duration-fast) ease-[var(--ease-standard)] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-[color:var(--selection-bg)] disabled:opacity-45 disabled:pointer-events-none";
+  const sizes = { md: "h-[30px] px-3 text-base", sm: "h-[30px] px-2.5 text-sm" };
   const variants = {
     primary: "border-transparent bg-primary text-ink-inverse shadow-soft hover:bg-accent-hover",
     ghost:

@@ -30,14 +30,14 @@ export function Field({
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <label htmlFor={controlId} className="text-2xs font-medium text-ink-2">
+      <label htmlFor={controlId} className="text-xs font-medium text-ink-2">
         {label}
         {required && <span aria-hidden className="ml-0.5 text-danger-text">*</span>}
       </label>
       {/* 只注入无障碍属性，不改控件自身样式（cloneElement 保留 ref/元素身份） */}
       {cloneElement(children, { id: controlId, "aria-describedby": describedBy, "aria-invalid": !!error })}
       {hint && (
-        <p id={hintId} className="text-2xs text-ink-3">
+        <p id={hintId} className="text-xs text-ink-3">
           {hint}
         </p>
       )}

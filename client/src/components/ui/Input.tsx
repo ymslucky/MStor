@@ -7,7 +7,7 @@ export function Input({ className, ...rest }: React.ComponentPropsWithRef<"input
   return (
     <input
       className={cn(
-        "h-7 w-full rounded-input border border-[color:var(--control-border)] bg-[color:var(--control-bg)] px-2 text-base text-ink shadow-soft transition-colors duration-(--duration-fast) placeholder:text-ink-3 hover:border-line-strong focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-[color:var(--selection-bg)]",
+        "h-[30px] w-full rounded-[6px] border border-[color:var(--control-border)] bg-[color:var(--control-bg)] px-2.5 text-base text-ink shadow-soft transition-colors duration-(--duration-fast) placeholder:text-ink-3 hover:border-line-strong focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-[color:var(--selection-bg)]",
         className,
       )}
       {...rest}

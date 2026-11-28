@@ -22,7 +22,7 @@ export function Pill({
     danger: "bg-danger-soft text-danger-text",
   };
   return (
-    <span className={cn("inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-2xs font-medium", tones[tone], className)}>
+    <span className={cn("inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium", tones[tone], className)}>
       {children}
     </span>
   );
