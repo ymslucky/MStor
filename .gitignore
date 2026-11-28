@@ -7,3 +7,4 @@ client/dist/
 .npm-cache/
 .tmp-build/
 .tmp-preview/
+/.idea/*
