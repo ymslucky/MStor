@@ -19,6 +19,7 @@ import OfflineBar from "../components/OfflineBar";
 import { MobileNavDrawer } from "./MobileNavDrawer";
 import { PendingApproval } from "./PendingApproval";
 import { WindowFrame } from "../components/mac/WindowFrame";
+import "./shell-canon.css";
 
 /**
  * Desktop 外壳：窗口标题栏 + 统一工具栏 + 半透明侧栏（vibrancy）+ 内容表面。
@@ -59,6 +60,7 @@ function AppShellLayout() {
           跳到主要内容
         </a>
         <AppHeader
+          title={title}
           workspaceName={me.workspace?.name}
           accountName={me.name}
           unreadCount={me.unreadNotifications ?? 0}

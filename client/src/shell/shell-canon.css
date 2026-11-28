@@ -1,0 +1,83 @@
+/* ===== canon 外壳：与文件浏览页共用同一套系统 ===== */
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+}
+
+.app-shell .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 56px;
+  flex: 0 0 auto;
+  padding: 0 14px;
+  background: var(--color-surface-1);
+  border-bottom: 1px solid var(--color-line);
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.04);
+}
+
+.shell-brand {
+  display: inline-flex;
+  align-items: center;
+  height: 26px;
+  padding-right: 12px;
+  margin-right: 2px;
+  border-right: 1px solid var(--color-line);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+}
+
+.shell-crumb {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.shell-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+}
+.shell-sub {
+  font-size: 11.5px;
+  color: var(--color-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-shell .app-sidebar {
+  width: 224px;
+  flex: 0 0 auto;
+  background: var(--color-surface-1);
+  border-right: 1px solid var(--color-line);
+}
+
+.app-shell .content-surface {
+  background: var(--color-bg);
+  padding: 8px;
+  min-width: 0;
+}
+
+.app-shell [data-scroll-region] {
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(16 24 40 / 0.05);
+  padding: 16px 18px;
+}
+
+@media (max-width: 860px) {
+  .app-shell .toolbar { padding: 0 10px; gap: 8px; }
+  .shell-brand { display: none; }
+  .app-shell .content-surface { padding: 6px; }
+  .app-shell [data-scroll-region] { padding: 12px; border-radius: 8px; }
+}

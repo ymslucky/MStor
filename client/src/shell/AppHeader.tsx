@@ -3,14 +3,16 @@ import { CommandPalette } from "../components/CommandPalette";
 import { NotificationBell } from "../components/NotificationBell";
 import { IconButton } from "../components/ui";
 
-/** 统一工具栏：与标题栏同材质，左侧是当前空间，右侧是全局搜索与通知。 */
+/** 统一顶栏：品牌 + 当前页 + 当前空间在左，全局搜索与通知在右。 */
 export function AppHeader({
+  title,
   workspaceName,
   accountName,
   unreadCount = 0,
   onLogout,
   onOpenMenu,
 }: {
+  title: string;
   workspaceName?: string;
   accountName?: string;
   unreadCount?: number;
@@ -19,19 +21,20 @@ export function AppHeader({
 }) {
   return (
     <header className="toolbar shrink-0">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        <span className="md:hidden">
-          <IconButton label="打开导航" onClick={onOpenMenu}>
-            <Menu size={17} aria-hidden />
-          </IconButton>
-        </span>
-        <div className="min-w-0 leading-tight">
-          <p className="truncate text-sm font-semibold text-ink">{workspaceName ?? "我的资料"}</p>
-          <p className="truncate text-2xs text-ink-3">{accountName ? `${accountName} · 私人空间` : "私人空间"}</p>
-        </div>
-      </div>
+      <span className="md:hidden">
+        <IconButton label="打开导航" onClick={onOpenMenu}>
+          <Menu size={17} aria-hidden />
+        </IconButton>
+      </span>
+      <span className="shell-brand" aria-hidden>
+        MStor
+      </span>
+      <span className="shell-crumb">
+        <span className="shell-title">{title}</span>
+        <span className="shell-sub">{workspaceName ?? "我的空间"}{accountName ? ` · ${accountName}` : ""}</span>
+      </span>
 
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <CommandPalette />
         <NotificationBell initialUnread={unreadCount} />
         <span className="md:hidden">
